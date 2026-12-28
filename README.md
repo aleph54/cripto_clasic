@@ -19,8 +19,10 @@ ataque, por defecto usa un criptograma de 613 caracteres. Se puede usar independ
 del criptoanalisis_Vigenere_DISCO.html.
 • El botón Demostración automática realiza el ataque con ambos métodos explicando en que
 consiste cada uno de ellos. Enlaza con el fichero criptoanalisis_Vigenere_DISCO.html para
-descifrar el criptograma (los primeros 62 caracteres) que debe estar en la misma carpeta.<br>
+descifrar el criptograma (los primeros 62 caracteres) que debe estar en la misma carpeta.
+
 **criptoanalisis_Vigenere_DISCO.html**
+
 Versión reducida de cifrados_clasicos.html. No dispone de los botones DEMO ni del botón .
 Los métodos de cifrado se reducen a César, Trithemius y Vigenère. No incorpora diccionario para el
 descifrado. Sólo visualiza el disco, no las tablas.
