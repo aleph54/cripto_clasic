@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Criptoanálisis Vigenère (alfab. estándar) - Belar Corte & Gemini, Claude</title>
+    <link href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@400;600&family=Roboto+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #34495e;
+            --accent: #16a085;
+            --bg: #f4f7f6;
+            --panel-bg: #ffffff;
+            --text: #2c3e50;
+            --highlight-min: #d1f2eb;
+            --highlight-max: #fdebd0;
+            --border: #d5dbdb;
+        }
+
+        body {
+            /*font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;*/
+            font-family: 'Georgia', serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            overflow: hidden;
+        }
+
+        h1 {
+            /*font-family: 'Baskerville', serif;*/
+            text-align: center;
+            color: var(--accent);
+            margin: 0 0 15px 0;
+            font-size: 1.6em;
+            /*text-transform: uppercase;*/
+            letter-spacing: 2px;
+        }
+
+        .contenedor-principal {
+            max-width: 100%;
+            margin: 0 auto;
+            display: flex;
+            gap: 20px;
+            height: 88vh;;
+        }
+
+        .panel-lateral { 
+            flex: 0 0 420px;
+            background: var(--panel-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            overflow-y: auto;
+            box-sizing: border-box;
+        }
+
+        .panel-principal { 
+            flex: 1; 
+            background: var(--panel-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            overflow: hidden; 
+        }
+
+        label { font-weight: 600; display: block; margin-bottom: 8px; color: var(--primary); font-size: 0.9em; }
+        
+        textarea {
+            width: 100%; min-height: 120px; border: 1px solid var(--border);
+            border-radius: 4px; padding: 10px; font-family: 'Roboto Mono', monospace; font-size: 13px;
+            background: #fdfefe; box-sizing: border-box; resize: none; font-weight: bold; color: darkgreen;
+        }
+
+        .btn-group { display: flex; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+        .btn {
+            flex: 1; padding: 10px; border: none; border-radius: 4px;
+            cursor: pointer; font-weight: bold; transition: 0.2s;
+            background: var(--secondary); color: white; font-size: 0.85em;
+        }
+        .btn:hover { background: var(--accent); }
+        .btn-active { background: var(--accent) !important; box-shadow: inset 0 2px 4px rgba(0,0,0,0.2); }
+
+        .metodo-info { font-size: 0.8em; background: #ebf5fb; padding: 12px; border-radius: 4px; border-left: 4px solid var(--accent); margin-bottom: 15px; line-height: 1.4; }
+
+        /* Resaltado para la longitud sugerida en la tabla de IC */
+        .row-sugerida {
+            background-color: var(--highlight-max) !important;
+            font-weight: bold;
+            outline: 2px solid var(--accent);
+        }
+
+        .container-tabla {
+            flex-grow: 1;
+            overflow: auto;
+            border: 1px solid var(--border);
+            margin-bottom: 10px;
+            background: white;
+        }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.75em; table-layout: fixed; }
+        th, td { border: 1px solid #eee; padding: 6px 2px; text-align: center; font-weight: 510; overflow: hidden; }
+        th { background: var(--accent); color: white; position: sticky; top: 0; z-index: 2; border-bottom: 2px solid var(--border); }
+        
+        .val-best { background-color: var(--highlight-max); font-weight: bold; color: #d35400; }
+        .val-min-chi { background-color: var(--highlight-min); font-weight: bold; color: #0e6251; }
+        
+        .input-inline {
+            width: 60px; padding: 5px; text-align: center; font-weight: bold;
+            border: 1px solid var(--border); border-radius: 4px;
+        }
+        
+        .descifrado-final {
+            background: #fdfefe;
+            border: 1px solid var(--border);
+            padding: 15px;
+            font-size: 1em;
+            line-height: 1.6;
+            min-height: 350px;
+            max-height: 350px;
+            overflow-y: auto;
+            word-break: break-all;
+            font-family: 'Georgia', serif;
+            color: darkblue;
+            font-weight: 501;
+            border-radius: 4px;
+        }
+
+        .hidden { display: none; }
+
+    /* ================================================ */
+    /* CAJA DE INSTRUCCIONES DE USO - OCUPE ANCHO TOTAL */
+    /* ================================================ */
+    .instrucciones {
+      width: 93%;
+      max-height: 90px;
+      background-color: #f8f9fa;
+      padding: 25px;
+      border-radius: 10px;
+      border: 3px solid #eaeced;
+      display: flex;
+      gap: 25px;
+      align-items: center;
+      margin-top: 5px;
+      box-shadow: 3px 3px 10px rgba(0,0,0,0.1);
+      margin-left: 0px;
+      margin-right: 0px;
+      font-weight: 400;
+    }
+    /* ================================================ */
+    
+    .instrucciones-imagen {
+      flex: 0 0 150px;
+    }
+    
+    .instrucciones-imagen img {
+      width: 75%;
+      height: auto;
+      border-radius: 5px;
+      vertical-align: middle;
+      /*border: 1px solid #8B4513;*/
+    }
+    
+    .instrucciones-texto {
+      flex: 1;
+      font-family: 'Georgia', cursive;
+      color: black;
+      font-size: 1.1em;
+      line-height: 1.5;
+    }
+    
+    .instrucciones-texto h4 {
+      color: #8B4513;
+      margin-top: 0;
+      font-size: 1.2em;
+      margin-bottom: 5px;
+      border-bottom: 2px solid #D4AF37;
+      padding-bottom: 5px;
+    }
+    
+    .instrucciones-texto p {
+      margin-bottom: 2px;
+    }
+
+    .cc-nc-sa {
+      font-family: 'Baskerville', cursive;
+      text-align: center;
+      color: #16a085;
+      font-size: 0.8em;
+      margin-top: 20px;
+      margin-bottom: 5px;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+      margin-left: auto;
+      margin-right: auto;
+    }
+    .nota {
+      font-family: 'Baskerville';
+      text-align: left;
+      color: darkblue;
+      font-size: 1em;
+      margin-top: 0px;
+      margin-bottom: 0px;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+      margin-left: auto;
+      margin-right: auto;
+    }
+    /* ================================================ */
+    /* DEMOSTRACIÓN AUTOMÁTICA                          */
+    /* ================================================ */
+    .dm-stage{position:fixed;left:0;right:0;top:0;bottom:var(--dmbar,120px);background:#fff;z-index:50;display:none;overflow:auto;padding:14px 26px;box-sizing:border-box}
+    .dm-stage.on{display:block}
+    .dm-in{max-width:1180px;margin:0 auto;font-weight:400}
+    .dm-in b,.dm-in strong{font-weight:700}
+    .dm-in h2{margin:0 0 6px;color:var(--accent);font-size:1.45em}
+    .dm-in p{margin:6px 0;line-height:1.45}
+    .dm-mono{font-family:'Roboto Mono',monospace}
+    .dm-cripto{font-family:'Roboto Mono',monospace;font-weight:bold;color:darkgreen;letter-spacing:1px;background:#f8fbfa;border:1px solid var(--border);border-radius:4px;padding:8px 10px;margin:6px 0}
+    .dm-k{color:#d35400;font-weight:bold}
+    .dm-flex{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+    /* rejilla del criptograma por columnas */
+    table.dm-grid{width:auto;table-layout:auto;font-size:.95em;font-family:'Roboto Mono',monospace;border-collapse:collapse}
+    table.dm-grid th,table.dm-grid td{border:1px solid #eee;padding:2px 9px;position:static}
+    table.dm-grid th{background:#eef3f2;color:var(--primary);font-weight:600;border-bottom:1px solid var(--border)}
+    table.dm-grid td.pend{color:#b3bdbc}
+    table.dm-grid .on{background:var(--highlight-min);color:#0e6251;font-weight:bold}
+    /* barras de IC */
+    .dm-ic{width:max-content;display:grid;grid-template-columns:auto 260px auto;gap:3px 10px;align-items:center;font-size:.9em}
+    .dm-ic .b{height:12px;background:#b8c4c2;border-radius:0 4px 4px 0}
+    .dm-ic .s{font-weight:bold;color:#0e6251}
+    .dm-ic .b.s{background:var(--accent)}
+    /* histogramas */
+    .dm-h{display:flex;gap:2px;align-items:flex-end;margin:6px 0 2px;max-width:900px}
+    .dm-col{flex:1 1 0;display:flex;flex-direction:column;align-items:center;min-width:0;border-radius:4px;padding:0 1px 2px}
+    .dm-tag{height:17px;font-size:.8em;font-weight:bold;color:#d35400}
+    .dm-plot{height:96px;width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border-bottom:1px solid var(--border)}
+    .dm-v{font-size:.72em;color:var(--secondary);line-height:1.2}
+    .dm-b{width:62%;background:var(--accent);border-radius:4px 4px 0 0}
+    .dm-pair{display:flex;gap:2px;align-items:flex-end;justify-content:center;width:100%}
+    .dm-pair .dm-b{width:38%}
+    .dm-b.e{background:repeating-linear-gradient(45deg,#d35400 0 2px,#fdebd0 2px 4px);outline:1px solid #d35400;outline-offset:-1px}
+    .dm-l{font-family:'Roboto Mono',monospace;font-size:.85em;font-weight:bold;color:var(--primary)}
+    .dm-col.mk{background:var(--highlight-max);outline:2px solid #d35400}
+    .dm-col.cur{background:var(--highlight-min);outline:2px solid var(--accent)}
+    .dm-leg{font-size:.82em;color:var(--secondary);display:flex;gap:18px;align-items:center}
+    .dm-leg i{display:inline-block;width:12px;height:12px;vertical-align:-1px;margin-right:5px;border-radius:2px}
+    .dm-form{font-family:'Roboto Mono',monospace;font-size:.95em;background:#ebf5fb;border-left:4px solid var(--accent);border-radius:4px;padding:8px 12px;margin:8px 0;min-height:1.4em}
+    /* tabla de resultados por subcriptograma */
+    table.dm-res{font-size:.8em;margin-top:6px;max-width:980px}
+    table.dm-res th{position:static}
+    table.dm-res td.cur{outline:2px solid var(--primary);outline-offset:-2px;font-weight:bold}
+    table.dm-res td.kk{font-weight:bold;color:#d35400;font-size:1.1em}
+    /* barra de control */
+    .dm-bar{position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--primary);color:#fff;padding:8px 16px 10px;display:none;box-shadow:0 -4px 14px rgba(0,0,0,.25);font-family:'Segoe UI',Tahoma,sans-serif}
+    .dm-bar.on{display:block}
+    .dm-cap{font-weight:400;min-height:2.6em;font-size:1em;margin-bottom:4px;line-height:1.3}
+    .dm-cap b{color:#f8c471}
+    .dm-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .dm-ctl button{border:1px solid #fff;background:#fff;color:var(--primary);border-radius:4px;padding:6px 11px;cursor:pointer;font-weight:bold;font-size:.9em}
+    .dm-ctl button:hover{background:var(--highlight-min)}
+    .dm-ctl #dmPlay{min-width:8.4em;background:#f8c471;border-color:#f8c471;color:#111}
+    .dm-ctl label{display:inline;margin:0;color:#e5e8e8;font-weight:400}
+    .dm-ctl #dmProg{margin-left:auto;font-size:.85em;color:#d5dbdb}
+    .dm-ctl #dmVel{min-width:3em;font-size:.85em;font-family:'Roboto Mono',monospace}
+    body.dm-on .contenedor-principal{height:calc(100vh - var(--dmbar,120px) - 95px)}
+    body.dm-on .instrucciones{display:none}
+    body.dm-on .descifrado-final{min-height:90px;max-height:150px}
+    </style>
+</head>
+<body>
+
+    <h1>Criptoanálisis Vigenère: Frecuencias ampliadas, <strong>𝛘<sup>2</sup></strong> (alfabeto estándar)</h1>
+    <div class="cc-nc-sa">
+      <span style="color: darkblue; text-align: right; "><strong>Criptografía clásica, Criptoanálisis</strong>
+        (c) 2026 <a href="mailto:aleph54@protonmail.com"><i><b>Belarmino Corte</b></i></a> is licensed under 
+        <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>
+        <img src="https://mirrors.creativecommons.org/presskit/icons/cc.svg" alt="" style="max-width: 1em;max-height:1em;margin-left: .2em;">
+        <img src="https://mirrors.creativecommons.org/presskit/icons/by.svg" alt="" style="max-width: 1em;max-height:1em;margin-left: .2em;">
+        <img src="https://mirrors.creativecommons.org/presskit/icons/nc.svg" alt="" style="max-width: 1em;max-height:1em;margin-left: .2em;">
+        <img src="https://mirrors.creativecommons.org/presskit/icons/sa.svg" alt="" style="max-width: 1em;max-height:1em;margin-left: .2em;">
+        <br>To view a copy of this license, visit https://creativecommons.org/licenses/by-nc-sa/4.0/
+      </span>
+    </div>
+    <div class="contenedor-principal">
+        <div class="panel-lateral">
+            <label>Método de análisis:</label>
+            <div class="btn-group">
+                <button id="btnFreq" class="btn btn-active" onclick="setMetodo('FREQ')">Frecuencias ampliado</button>
+                <button id="btnChi" class="btn" onclick="setMetodo('CHI')"><strong>𝛘<sup>2</sup></strong> (Pearson)</button>
+                
+            </div>
+
+            <div class="metodo-info" id="infoMetodo">
+                <div id="infoKappa">
+                  <strong>Test Kappa</strong> de Friedman: Estima la longitud calculando el IC de subcriptogramas.
+                    Buscamos valores cercanos a 0,0775.
+                </div>
+                <br>
+                <div id="infoMetodoSel">
+                    <strong>Frecuencias ampliado:</strong> Basado en la distancia fija E-A-O-S (0, 4, 14, 18). Suma las frecuencias de letras
+                    en esas distancias. El valor máximo indica el desplazamiento probable.
+                </div>
+            </div>
+
+
+            <label for="criptoInput">Criptograma (Input):</label>
+            <textarea id="criptoInput" placeholder="Pegue el texto cifrado aquí...">WEINL NOMAL VKNDF DRFYS CHCUR TDYZZ IOCDV ZSECV BRUXZ KQZFO WRWXT MJZAA RWBVQ FHNNU FNSGR ENNOK DUIIB SBBGZ BXZIO QRCZS SJPIE XNZUS JCAED PZSMS RRGDH RPIEG OZDWB VVRMO AHWPB IREEA DWDUQ ZCEPK SCHRV FPHPE RTMJI EADWX LRKEO RQPNZ LFFPV WEKLW PRNGU SDUPF FAYJS CVRVF CBPSD UPRFA MXGDU EJCAE DPZSM SRRGD HLLHV FPEHR CVESN LNCSR KICBS DXIGH RIRVB OGZKS JHEFW ESBEG BRROP NKSPZ EQHWO YIEQO NJSKW IJQEZ LWOPI JQEZL WAYEQ BSQHQ HJEJN DRWSC VTFEQ HHHNU HVHNN VGTLR TNSID GHHWR ZAAHD BHRVY LNSSM KVRQO FSMDK VRFDR IYSBV RZIED HZFLR EADXI MBIMB SOUEY VWPAU RYERW MVENN VGQLD TNNRQ PZJEI AEGDP ZKEIR TBQEQ HRRYA QDWCL WRIIN VMMVX FAOEH PHXYZ NSQHQ HJYVE PBTYD WMVED BHRBH HRUEE LHZWS IDURV SXJSD BEYDV AVPKN LNGSP BIIRT BQSOV VHHEN XRSLR XBLNY MCH</textarea>
+            
+            <div class="btn-group">
+                <button class="btn" style="background: var(--accent);" onclick="ejecutarAnalisis()">🔎 Analizar</button>
+                <button class="btn" style="background: #95a5a6;" onclick="location.reload()">🗑️ Limpiar</button>
+            </div>
+            <div class="btn-group" style="margin-top:0">
+                <button class="btn" id="bDemo" style="background: #d35400;" title="Muestra paso a paso los cálculos de los dos métodos y descifra con el disco">▶ Demostración automática</button>
+            </div>
+
+            <div class="nota">
+              Para la demostración automática, el fichero <br><b><i>criptoanalisis_Vigenere_DISCO.html</i></b> <br>debe estar en la misma carpeta que éste.
+            </div>
+            <div id="seccionIC" class="hidden">
+                <hr>
+                <label>Índice de Coincidencia (IC):</label>
+                <div style="max-height: 450px; overflow-y: auto; border: 1px solid var(--border);">
+                    <table id="tablaIC" style="font-size: 0.85em;">
+                        <thead><tr><th>Longitud clave</th><th>Media IC subcriptª</th></tr></thead>
+                        <tbody id="cuerpoIC"></tbody>
+                    </table>
+                </div>
+                <div style="margin-top:10px; font-weight: bold;">
+                    Longitud probable: <input type="number" id="longSugerida" class="input-inline" value="7" onchange="recalcularTablas()">
+                </div>
+            </div>
+        </div>
+
+        <div class="panel-principal" id="panelResultado">
+            <div id="waitMsg" style="text-align:center; margin-top:20%; color:#bdc3c7;">
+                <h2>Análisis del cifrado Vigenère (alfabeto estándar)</h2>
+                <p>Introduzca un criptograma y pulse "Analizar" para comenzar.</p>
+            </div>
+
+            <div id="resultadosAnalisis" class="hidden" style="height: 100%; display: flex; flex-direction: column;">
+                <label id="tituloTabla">Frecuencias/<strong>𝛘<sup>2</sup> por subcriptograma:</label>
+                <div class="container-tabla">
+                    <table id="tablaPrincipal">
+                        <thead id="headPrincipal"></thead>
+                        <tbody id="cuerpoPrincipal"></tbody>
+                    </table>
+                </div>
+
+                <div class="seccion" style="margin-bottom: 10px;">
+                    <label>Clave probable (editable): 
+                        <input type="text" id="claveFinal" style="width: 250px; font-size: 1.1em; font-weight: bold; letter-spacing: 2px; text-transform:uppercase; text-align:center; color: var(--accent); border: 2px solid var(--accent); border-radius: 4px;" oninput="actualizarDescifrado()">
+                    </label>
+                </div>
+
+                <label>Texto claro (descifrado):</label>
+                <div id="txtFinal" class="descifrado-final"></div>
+                
+                <div class="btn-group">
+                    <button class="btn" style="background: #34495e;" onclick="exportarTXT()">💾 Descargar TXT</button>
+                </div>
+            </div>
+
+            <div class="instrucciones">
+                <div class="instrucciones-imagen">
+                    <a href="vigenere_cripto.pdf"
+                    onclick="abrirVentanaControlada('../pdf/vigenere_cripto.pdf', 900, 1100); return false; ">
+                    </a>
+                </div>
+                <div class="instrucciones-texto">
+                    1. El método de <i>frecuencias ampliado</i> realiza un análisis de frecuencia con la secuencia <b>E A O S</b>.<br>
+                    2. Se suma a la frecuencia de cada letra la de las que distan 4, 14, 18 posiciones (EAOS).
+    
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+/** * ALFABETO Y FRECUENCIAS 
+ * Para cambiar a 22 letras (Latín) o 27 (Español con Ñ), ver documentación al final.
+ */
+const ALFABETO = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const ESP_FREQ = {'A':11.80,'B':1.00,'C':4.92,'D':5.19,'E':13.65,'F':0.95,'G':1.09,'H':0.59,'I':6.86,'J':0.27,'K':0.02,'L':5.27,'M':2.93,'N':6.76,'O':9.20,'P':3.45,'Q':0.88,'R':6.70,'S':7.98,'T':4.80,'U':4.00,'V':0.69,'W':0.02,'X':0.18,'Y':0.20,'Z':0.28};
+const DICCIONARIO = new Set(["SANGRO", "LE", "SE", "LUCHO", "Y", "EN", "EMPIEZA", "A", "PERVIVO", "LA", "DES", "MIS", "MANOS", "SEGUN", "ARBOL", "VA", "SUS", "OJOS", "COMO", "ALGO", "CARNAL", "EL", "GENEROSO", "CAUTIVO", "DOY", "CIRUJANOS", "SIENTO", "MAS", "CORAZONES", "CON", "SU", "ARENAS", "AL", "MI", "PECHO", "DAN", "ESPUMAS", "VENAS", "ENTRO", "HOSPITALES", "ALGODONES", "AZUCENAS", "ME", "LIBERTAD", "DESPRENDO", "LAS", "GOLPES", "PIES", "BALAZOS", "DE", "REVOLCADO", "BRAZOS", "HAN", "ESTATUA", "POR", "LODO", "CASA", "TODO", "DONDE", "UNAS", "CUENCAS", "VACIAS", "AMANEZCAN", "ELLA", "PONDRA", "DOS", "PIEDRAS", "FUTURA", "MIRADA", "HARA", "QUE", "NUEVOS", "NUEVAS", "PIERNAS", "CREZCAN", "NUEVA", "TALADA", "RETONARAN", "ALADAS", "CARNE", "SAVIA", "SIN", "OTONO", "RELIQUIAS", "CUERPO", "PIERDO", "CADA", "HERIDA", "SOY", "TALADO", "RETONO", "AUN", "TENGO", "VIDA", "LOS", "UN", "PORQUE", "ASIENTO", "TRADICION", "PROGRESO", "DESDE", "ALTURA", "CONTEMPLA", "QUIETO", "SILENCIOSO", "INQUIETO", "BULLANGUERO", "JUNTO", "SILENCIOSAS", "QUIETAS", "ANTES", "HACERSE", "HOMBRE", "PELEARON", "GUERRA", "TURBULENTA", "FUEGO", "AGUA", "TIERRA", "PARA", "DISTRIBUIR", "IMPERIO", "MUNDO", "CONTINUA", "LENTA", "TENAZ", "CALLADA", "PLEGANDO"]);
+const METODOS_INFO = {
+    FREQ: { pdf: '../pdf/freqPlus.pdf', titulo: 'Frecuencias ampliado:',
+            texto: 'Basado en la distancia fija E-A-O-S (0, 4, 14, 18). Suma las frecuencias de letras en esas distancias. El valor máximo indica el desplazamiento probable.' },
+    CHI:  { pdf: '../pdf/chicuad.pdf', titulo: '𝛘<sup>2</sup> (Pearson):',
+            texto: 'Minimiza la diferencia entre la frecuencia observada y la esperada. El valor más bajo indica la clave probable.' }
+};
+
+
+let metodoActual = 'FREQ';
+let criptoLimpio = "";
+
+function pintarInfoMetodo(m) {
+    const d = METODOS_INFO[m];
+    document.getElementById('infoMetodoSel').innerHTML =
+        `<strong>${d.titulo}</strong> ${d.texto}`;
+}
+
+function setMetodo(m) {
+    metodoActual = m;
+    document.getElementById('btnChi').className = m === 'CHI' ? 'btn btn-active' : 'btn';
+    document.getElementById('btnFreq').className = m === 'FREQ' ? 'btn btn-active' : 'btn';
+    
+    pintarInfoMetodo(m);
+    
+    if(criptoLimpio) recalcularTablas();
+}
+
+function ejecutarAnalisis() {
+    const raw = document.getElementById('criptoInput').value;
+    criptoLimpio = raw.toUpperCase().replace(/\s/g, '').replace(/[^A-Z]/g, '');
+    if (criptoLimpio.length < 10) return;
+
+    document.getElementById('waitMsg').classList.add('hidden');
+    document.getElementById('resultadosAnalisis').classList.remove('hidden');
+    document.getElementById('seccionIC').classList.remove('hidden');
+
+    const cuerpoIC = document.getElementById('cuerpoIC');
+    cuerpoIC.innerHTML = "";
+    
+    let mejorL = 3;
+    let encontradoCercano = false;
+    const UMBRAL_ESP = 0.065; // Umbral para considerar que se acerca al español
+
+    // Primero calculamos todos los IC para poder identificar el sugerido
+    let resultados = [];
+    for (let L = 3; L <= 15; L++) {
+        let sumaIC = 0;
+        for (let i = 0; i < L; i++) {
+            let sub = "";
+            for (let j = i; j < criptoLimpio.length; j += L) sub += criptoLimpio[j];
+            sumaIC += calcularIC(sub);
+        }
+        let media = sumaIC / L;
+        resultados.push({ l: L, ic: media });
+
+        // Lógica: Elegimos la L más pequeña que supere el umbral. 
+        // Si ninguna lo supera, por defecto se quedará con la de mayor IC.
+        if (!encontradoCercano && media >= UMBRAL_ESP) {
+            mejorL = L;
+            encontradoCercano = true;
+        }
+    }
+
+    // Si tras el bucle no encontramos ninguno sobre 0.065, buscamos el máximo absoluto
+    if (!encontradoCercano) {
+        mejorL = resultados.reduce((prev, current) => (prev.ic > current.ic) ? prev : current).l;
+    }
+
+    // Dibujar la tabla aplicando la clase CSS a la fila de mejorL
+    resultados.forEach(res => {
+        let claseSugerida = (res.l === mejorL) ? 'class="row-sugerida"' : '';
+        cuerpoIC.innerHTML += `<tr ${claseSugerida}><td>${res.l}</td><td>${res.ic.toFixed(4)}</td></tr>`;
+    });
+
+    document.getElementById('longSugerida').value = mejorL;
+    recalcularTablas();
+}
+
+function calcularIC(txt) {
+    if (txt.length <= 1) return 0;
+    const f = {};
+    for (let c of txt) f[c] = (f[c] || 0) + 1;
+    let sum = 0;
+    for (let c in f) sum += f[c] * (f[c] - 1);
+    return sum / (txt.length * (txt.length - 1));
+}
+
+function recalcularTablas() {
+    const L = parseInt(document.getElementById('longSugerida').value);
+    const head = document.getElementById('headPrincipal');
+    const cuerpo = document.getElementById('cuerpoPrincipal');
+    
+    let htmlHead = "<tr><th style='width:40px'>Sub</th>";
+    for(let char of ALFABETO) htmlHead += `<th>${char}</th>`;
+    head.innerHTML = htmlHead + "</tr>";
+    cuerpo.innerHTML = "";
+
+    let claveSugerida = "";
+
+    for (let i = 0; i < L; i++) {
+        let sub = "";
+        for (let j = i; j < criptoLimpio.length; j += L) sub += criptoLimpio[j];
+        
+        let rowHtml = `<tr><td>C<sub>${i+1}</sub></td>`;
+        let valores = [];
+
+        for (let d = 0; d < 26; d++) {
+            let val;
+            if (metodoActual === 'CHI') {
+                val = calcularChiParaDesplazamiento(sub, d);
+            } else {
+                val = calcularFreqAmpliada(sub, d);
+            }
+            valores.push(val);
+        }
+
+        let extremum = metodoActual === 'CHI' ? Math.min(...valores) : Math.max(...valores);
+        let bestIdx = valores.indexOf(extremum);
+        claveSugerida += ALFABETO[bestIdx];
+
+        valores.forEach((v, idx) => {
+            let clase = "";
+            if (v === extremum) clase = (metodoActual === 'CHI') ? "val-min-chi" : "val-best";
+            rowHtml += `<td class="${clase}">${Math.round(v)}</td>`;
+        });
+        cuerpo.innerHTML += rowHtml + "</tr>";
+    }
+    document.getElementById('claveFinal').value = claveSugerida;
+    actualizarDescifrado();
+}
+
+function calcularChiParaDesplazamiento(sub, d) {
+    let n = sub.length;
+    let f = {};
+    for (let char of sub) {
+        let descifrado = ALFABETO[(ALFABETO.indexOf(char) - d + 26) % 26];
+        f[descifrado] = (f[descifrado] || 0) + 1;
+    }
+    let chi = 0;
+    for (let char of ALFABETO) {
+        let Oi = f[char] || 0;
+        let Ei = (ESP_FREQ[char] / 100) * n;
+        chi += Math.pow(Oi - Ei, 2) / Ei;
+    }
+    return chi;
+}
+
+function calcularFreqAmpliada(sub, d) {
+    // d representa el desplazamiento (la letra de la clave)
+    // Contamos frecuencias en el subcriptograma
+    let f = {};
+    for (let char of sub) f[char] = (f[char] || 0) + 1;
+    
+    // Secuencia A(0), E(4), O(14), S(18) -> Relativo a la letra X
+    // Pero el método pide sumar frecuencias de caracteres situados a 4, 10, 4 posiciones.
+    // X (Candidata a A) + f(X+4) + f(X+14) + f(X+18)
+    const posBase = d; 
+    const pA = posBase;
+    const pE = (posBase + 4) % 26;
+    const pO = (posBase + 14) % 26;
+    const pS = (posBase + 18) % 26;
+
+    return (f[ALFABETO[pA]] || 0) + (f[ALFABETO[pE]] || 0) + (f[ALFABETO[pO]] || 0) + (f[ALFABETO[pS]] || 0);
+}
+
+function actualizarDescifrado() {
+    const clave = document.getElementById('claveFinal').value.toUpperCase();
+    if (!clave) return;
+    let res = "";
+    for (let i = 0; i < criptoLimpio.length; i++) {
+        let d = ALFABETO.indexOf(clave[i % clave.length]);
+        if (d === -1) { res += criptoLimpio[i]; continue; }
+        res += ALFABETO[(ALFABETO.indexOf(criptoLimpio[i]) - d + 26) % 26];
+    }
+    document.getElementById('txtFinal').innerText = res.toLowerCase();
+    segmentarTexto();
+}
+
+function segmentarTexto() {
+    const input = document.getElementById('txtFinal').innerText.toUpperCase(), n = input.length;
+    if(!n) return;
+    const dp = new Array(n + 1).fill(null);
+    dp[0] = [];
+    for (let i = 0; i < n; i++) {
+        if (dp[i] === null) continue;
+        for (let len = 1; len <= 12 && i + len <= n; len++) {
+            const word = input.substring(i, i + len);
+            if (DICCIONARIO.has(word)) {
+                if (dp[i + len] === null || dp[i + len].length > dp[i].length + 1) dp[i + len] = [...dp[i], word];
+            }
+        }
+        if (dp[i+1] === null) dp[i+1] = [...dp[i], input[i]];
+    }
+    document.getElementById('txtFinal').innerText = dp[n] ? dp[n].join(' ').toLowerCase() : input.toLowerCase();
+}
+
+function exportarTXT() {
+    let content = "INFORME CRIPTOANÁLISIS VIGENÈRE\n" + "=".repeat(30) + "\n";
+    content += `Método: ${metodoActual}\n`;
+    //contenido += `Longitud de clave: ${longSugerida}\n`;
+    content += `Clave probable: ${document.getElementById('claveFinal').value}\n\n`;
+    content += `TEXTO DESCIFRADO:\n${document.getElementById('txtFinal').innerText}\n`;
+    content += `\nGenerado el: ${new Date().toLocaleString()}\n`;
+    
+    const blob = new Blob([content], {type: 'text/plain'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `criptoanálisis_vigenere ${metodoActual}.txt`;
+    a.click();
+}
+
+/**
+    * Función para abrir una URL en una ventana emergente centrada
+    * @param {string} urlDelFichero - La ruta del archivo HTML
+    * @param {number} W - Ancho de la ventana
+    * @param {number} H - Altura de la ventana
+    */
+    function abrirVentanaControlada(urlDelFichero, W, H) {
+      const left = (window.screen.width / 2) - (W / 2);
+      const top = (window.screen.height / 2) - (H / 2);
+
+      const caracteristicasVentana = `
+        width=${W}, 
+        height=${H}, 
+        left=${left}, 
+        top=${top},
+        resizable=yes, 
+        scrollbars=yes, 
+        status=no, 
+        menubar=no, 
+        toolbar=no
+      `;
+
+      window.open(urlDelFichero, '_blank', caracteristicasVentana);
+    }
+
+    pintarInfoMetodo('FREQ')
+
+</script>
+
+    <!-- DEMOSTRACIÓN AUTOMÁTICA: escenario y barra de control -->
+    <div id="dmStage" class="dm-stage" aria-live="polite"><div class="dm-in" id="dmIn"></div></div>
+    <div id="dmBar" class="dm-bar">
+        <div id="dmCap" class="dm-cap"></div>
+        <div class="dm-ctl">
+            <button id="dmPrev" title="Volver al inicio de la sección (o a la anterior)">⏮</button>
+            <button id="dmPlay">⏸ Pausa</button>
+            <button id="dmStep" title="Avanza un solo paso y se detiene">Paso ▶</button>
+            <button id="dmNext" title="Saltar a la sección siguiente">⏭</button>
+            <label>lento <input type="range" id="dmSpeed" min="-15" max="30" value="0" aria-label="Velocidad de la demostración"> rápido</label>
+            <span id="dmVel"></span>
+            <span id="dmProg"></span>
+            <button id="dmExit">✕ Salir</button>
+        </div>
+    </div>
+
+<script>
+/* ==========================================================================
+   DEMOSTRACIÓN AUTOMÁTICA
+   Reproduce paso a paso lo que calcula la herramienta con los dos métodos
+   (frecuencias ampliado y chi cuadrado) usando sus mismas funciones:
+   calcularIC, calcularFreqAmpliada y calcularChiParaDesplazamiento.
+   Todos los cálculos se hacen con el criptograma completo. Solo se limita a
+   las primeras N_DEMO letras lo que se anima letra a letra: la acumulación
+   de frecuencias y, al final, el descifrado con el disco (que solo recibe
+   esas N_DEMO letras).
+   ========================================================================== */
+(function(){
+'use strict';
+/* ENLACE AL DISCO DE CIFRADO: se supone en la misma carpeta que este HTML.
+   Si se reorganizan las carpetas, basta con cambiar esta ruta. */
+const DISCO_URL='criptoanalisis_Vigenere_DISCO.html';
+const N_DEMO=62;                       // letras que se animan una a una y que se envían al disco
+const A=ALFABETO, PEINE=[[0,'A'],[4,'E'],[14,'O'],[18,'S']];
+const dm={on:false,playing:false,i:0,sec:-1,timer:null,beats:[],starts:[]};
+const $=id=>document.getElementById(id);
+const stage=$('dmStage'), bar=$('dmBar'), box=$('dmIn');
+let T='',L=0,SUB=[],CNT=[],IC=[],FA=[],CH=[],bFA=[],bCH=[],kFA='',kCH='',tFA=0;
+
+const factor=()=>Math.pow(2,(+$('dmSpeed').value)/10);
+const caption=h=>{$('dmCap').innerHTML=h;};
+const num=(v,d)=>v.toFixed(d).replace('.',',');
+const grupos=s=>s.replace(/(.{5})(?=.)/g,'$1 ');
+const cuenta=s=>{const f=new Array(26).fill(0);for(const c of s)f[A.indexOf(c)]++;return f;};
+
+function prepararDatos(){
+  ejecutarAnalisis();                                   // análisis real con el texto completo
+  if(criptoLimpio.length<10)return false;
+  L=parseInt($('longSugerida').value);
+  IC=[...$('cuerpoIC').rows].map(r=>({l:+r.cells[0].textContent,ic:+r.cells[1].textContent,s:r.classList.contains('row-sugerida')}));
+  T=criptoLimpio.slice(0,N_DEMO);
+  SUB=[];for(let i=0;i<L;i++){let s='';for(let j=i;j<criptoLimpio.length;j+=L)s+=criptoLimpio[j];SUB.push(s);}
+  CNT=SUB.map(cuenta);
+  FA=SUB.map(s=>[...Array(26).keys()].map(d=>calcularFreqAmpliada(s,d)));
+  CH=SUB.map(s=>[...Array(26).keys()].map(d=>calcularChiParaDesplazamiento(s,d)));
+  bFA=FA.map(v=>v.indexOf(Math.max(...v))); bCH=CH.map(v=>v.indexOf(Math.min(...v)));
+  tFA=FA.filter(v=>v.filter(x=>x===Math.max(...v)).length>1).length;
+  kFA=bFA.map(i=>A[i]).join(''); kCH=bCH.map(i=>A[i]).join('');
+  return true;
+}
+
+/* ---------- piezas de dibujo ---------- */
+function barras(vals,o){
+  o=o||{}; const mx=o.max||Math.max(1,...vals); let h='<div class="dm-h">';
+  for(let i=0;i<26;i++){
+    const v=vals[i], m=o.marks&&o.marks[i];
+    h+=`<div class="dm-col${m?' mk':''}" title="${A[i]}: ${o.dec?num(v,o.dec):v}"><span class="dm-tag">${m||''}</span><div class="dm-plot"><span class="dm-v">${v?(o.dec?num(v,o.dec):v):''}</span><div class="dm-b" style="height:${Math.round(v/mx*74)}px"></div></div><span class="dm-l">${A[i]}</span></div>`;
+  }
+  return h+'</div>';
+}
+function barrasOE(O,E,cur,hasta){
+  const mx=Math.max(1,...O,...E); let h='<div class="dm-h">';
+  for(let i=0;i<26;i++){
+    h+=`<div class="dm-col${i===cur?' cur':''}" title="${A[i]}: observado ${O[i]}, esperado ${num(E[i],2)}"><span class="dm-tag"></span><div class="dm-plot"><div class="dm-pair"><div class="dm-b" style="height:${Math.round(O[i]/mx*88)}px"></div><div class="dm-b e" style="height:${Math.round(E[i]/mx*88)}px"></div></div></div><span class="dm-l"${hasta!==undefined&&i>hasta?' style="opacity:.45"':''}>${A[i].toLowerCase()}</span></div>`;
+  }
+  return h+'</div><div class="dm-leg"><span><i style="background:var(--accent)"></i>observado (O)</span><span><i class="dm-b e"></i>esperado (E = n · p)</span></div>';
+}
+function rejilla(cur,hasta){
+  let h='<table class="dm-grid"><tr>';
+  for(let i=0;i<L;i++)h+=`<th${cur>=0&&i===cur%L?' class="on"':''}>C<sub>${i+1}</sub></th>`;
+  h+='</tr>';
+  for(let r=0;r*L<T.length;r++){h+='<tr>';for(let i=0;i<L;i++){const k=r*L+i,c=T[k]||'';h+=`<td class="${k===cur?'on':''}${hasta!==undefined&&k>hasta?' pend':''}">${c}</td>`;}h+='</tr>';}
+  if(criptoLimpio.length>T.length){h+='<tr>';for(let i=0;i<L;i++)h+='<td>⋮</td>';h+='</tr>';}
+  return h+'</table>';
+}
+/* tabla de frecuencias: una fila por subcriptograma, una columna por letra */
+function tablaFrec(M,ci,cj){
+  let h='<table class="dm-res"><thead><tr><th style="width:40px">Sub</th>';
+  for(const c of A)h+=`<th>${c}</th>`;
+  h+='<th style="width:52px">Letras</th></tr></thead><tbody>';
+  for(let i=0;i<L;i++){
+    h+=`<tr><td>C<sub>${i+1}</sub></td>`;
+    for(let d=0;d<26;d++)h+=`<td class="${i===ci&&d===cj?'val-best cur':''}">${M[i][d]||''}</td>`;
+    h+=`<td>${M[i].reduce((a,b)=>a+b,0)}</td></tr>`;
+  }
+  return h+'</tbody></table>';
+}
+/* tabla como la de la herramienta: filas completas hasta «hechas»; la fila «fila» va por la columna «hasta» */
+function tablaRes(M,best,cls,hechas,fila,hasta,cur){
+  let h='<table class="dm-res"><thead><tr><th style="width:40px">Sub</th>';
+  for(const c of A)h+=`<th>${c}</th>`;
+  h+='<th style="width:52px">Clave</th></tr></thead><tbody>';
+  for(let i=0;i<L;i++){
+    if(i>=hechas&&i!==fila)continue;
+    const full=i<hechas;
+    h+=`<tr><td>C<sub>${i+1}</sub></td>`;
+    for(let d=0;d<26;d++){
+      const vis=full||d<=hasta;
+      h+=`<td class="${full&&d===best[i]?cls:''}${i===fila&&d===cur?' cur':''}">${vis?Math.round(M[i][d]):''}</td>`;
+    }
+    h+=`<td class="kk">${full?A[best[i]]:''}</td></tr>`;
+  }
+  return h+'</tbody></table>';
+}
+const cabecera=(t,p)=>`<h2>${t}</h2>${p||''}`;
+const subTxt=i=>`<p>Subcriptograma C<sub>${i+1}</sub> completo (${SUB[i].length} letras):<br><span class="dm-mono" style="color:darkgreen;font-weight:bold;word-break:break-all">${SUB[i]}</span></p>`;
+
+/* ---------- sección 1: longitud de la clave ---------- */
+const sLong={total:3,dur:n=>[5500,7000,7000][n],render(n){
+  let h=cabecera('1 · Longitud de la clave',`<p>El criptograma tiene <b>${criptoLimpio.length}</b> letras y todos los cálculos se hacen con el texto completo. Estas son las primeras ${T.length}:</p><div class="dm-cripto">${grupos(T)}${criptoLimpio.length>T.length?' …':''}</div>`);
+  if(n===0)caption('Antes de buscar la clave hay que estimar su longitud.');
+  if(n>=1){
+    h+='<div class="dm-flex"><div style="flex:0 1 470px"><p><b>Test Kappa:</b> media del índice de coincidencia (IC) de los subcriptogramas, con el texto completo.<br>Español ≈ 0,0775 · texto al azar ≈ 0,0385.</p><div class="dm-ic">';
+    for(const r of IC)h+=`<span class="${r.s?'s':''}">L = ${r.l}</span><span class="b${r.s?' s':''}" style="width:${Math.round(r.ic/0.08*260)}px" title="L = ${r.l}: IC ${num(r.ic,4)}"></span><span class="${r.s?'s':''}">${num(r.ic,4)}</span>`;
+    h+='</div></div>';
+    if(n>=2)h+=`<div style="flex:1 1 380px"><p>Escribimos el criptograma en filas de <b>${L}</b>. Cada columna es un subcriptograma (${SUB[L-1].length}–${SUB[0].length} letras): todas sus letras se cifraron con la <b>misma</b> letra de la clave, es decir, con un César.</p>${rejilla(-1)}</div>`;
+    h+='</div>';
+    caption(n===1?`El IC medio destaca para <b>L = ${L}</b>: es la longitud probable de la clave.`:`Con L = ${L}, el problema se reduce a resolver ${L} cifrados César, uno por columna.`);
+  }
+  box.innerHTML=h;
+}};
+
+/* ---------- sección 2: acumulación de frecuencias (letra a letra, primeras N_DEMO) ---------- */
+const sAcc={get total(){return T.length+2;},
+  dur(n){return n===0?6000:n<=T.length?520:6500;},
+  render(n){
+    const fin=n===T.length+1, k=n-1;
+    let M;
+    if(fin)M=CNT; else{M=[];for(let i=0;i<L;i++)M.push(new Array(26).fill(0));for(let q=0;q<Math.min(n,T.length);q++)M[q%L][A.indexOf(T[q])]++;}
+    let h=cabecera('2 · Acumulación de frecuencias','<p>Los dos métodos parten de lo mismo: contar cuántas veces aparece cada letra en cada subcriptograma. Se lee el criptograma letra a letra; cada letra suma 1 en la fila de su columna.</p>');
+    h+=`<div class="dm-flex"><div>${rejilla(fin||n===0?-1:k,fin?undefined:k)}</div><div style="flex:1 1 640px">`;
+    if(n>=1&&!fin){const i=k%L,c=T[k];h+=`<div class="dm-form">Letra ${k+1}: <span class="dm-k">${c}</span> → columna C<sub>${i+1}</sub> → f(${c}) en C<sub>${i+1}</sub> = <b>${M[i][A.indexOf(c)]}</b></div>`;}
+    else h+=`<div class="dm-form">${fin?`Frecuencias de las ${criptoLimpio.length} letras del criptograma.`:'Tabla de frecuencias vacía.'}</div>`;
+    h+=tablaFrec(M,fin||n===0?-1:k%L,fin||n===0?-1:A.indexOf(T[k]))+'</div></div>';
+    box.innerHTML=h;
+    caption(n===0?`Se muestran una a una las primeras ${T.length} letras; el resto se acumula igual.`:
+      fin?`Las ${criptoLimpio.length-T.length} letras restantes se acumulan del mismo modo: esta es la tabla de frecuencias completa.`:
+      `Letra ${k+1} de ${T.length}: <b>${T[k]}</b> pertenece a C<sub>${k%L+1}</sub>.`);
+  }};
+
+/* ---------- sección 3: frecuencias ampliado ---------- */
+const espF=[...A].map(c=>ESP_FREQ[c]);
+const sFA={get total(){return L+29;},
+  dur(n){return n===0?8000:n===1?4500:n<28?850:n===28?4500:n<28+L?2600:6500;},
+  render(n){
+    let h=cabecera('3 · Método de frecuencias ampliado');
+    if(n===0){
+      h+=`<p>En español las letras más frecuentes son <b>E, A, O, S</b>, situadas en las posiciones 4, 0, 14 y 18 del alfabeto. Forman un «peine» de distancias fijas <b>0 – 4 – 14 – 18</b>.</p>${barras(espF,{dec:1,marks:{0:'A',4:'E',14:'O',18:'S'}})}<p>Un César desplaza el peine entero sin deformarlo. Para cada letra candidata de la clave se coloca el peine sobre las frecuencias del subcriptograma y se <b>suman</b> las cuatro frecuencias que caen bajo él. La suma mayor señala la letra más probable.</p>`;
+      caption('Frecuencias del español (%): el peine A–E–O–S.');
+    }else{
+      const fin=n===L+28, i=n<=28?0:Math.min(n-28,L-1), f=cuenta(SUB[i]);
+      const d=n<=1?-1:n<28?n-2:bFA[i];
+      const marks={}; if(d>=0)PEINE.forEach(p=>{marks[(d+p[0])%26]=p[1];});
+      h+=`<div class="dm-flex"><div style="flex:1 1 620px;max-width:980px">${subTxt(i)}${barras(f,{marks:marks})}`;
+      if(d>=0){
+        const ps=PEINE.map(p=>(d+p[0])%26);
+        h+=`<div class="dm-form">Clave candidata <span class="dm-k">${A[d]}</span> (d = ${d}): &nbsp; ${ps.map(p=>'f('+A[p]+')').join(' + ')} = ${ps.map(p=>f[p]).join(' + ')} = <b>${FA[i][d]}</b></div>`;
+      }else h+='<div class="dm-form">Frecuencias de C<sub>1</sub>: la primera fila de la tabla anterior.</div>';
+      h+='</div></div>';
+      if(n>=2)h+=tablaRes(FA,bFA,'val-best',n<28?0:(fin?L:i+1),n<28?0:-1,d,n<28?d:-1);
+      if(n===1)caption(`Empezamos por C<sub>1</sub>, con sus ${SUB[0].length} letras.`);
+      else if(n<28)caption(`C<sub>1</sub>, candidata <b>${A[d]}</b>: el peine cae sobre ${PEINE.map(p=>A[(d+p[0])%26]).join(', ')} y suma <b>${FA[0][d]}</b>.`);
+      else if(!fin)caption(`C<sub>${i+1}</sub>: la suma máxima es <b>${FA[i][bFA[i]]}</b>, con el peine en <b>${A[bFA[i]]}</b>${FA[i].filter(x=>x===FA[i][bFA[i]]).length>1?' (hay empate: se toma la primera)':''}. Letra ${i+1} de la clave: <b>${A[bFA[i]]}</b>.`);
+      else{
+        h+=`<p>Clave con frecuencias ampliado: <span class="dm-k dm-mono" style="font-size:1.2em;letter-spacing:2px">${kFA}</span>${tFA?` &nbsp;(en ${tFA} subcriptogramas hay empate y se toma el primer máximo)`:''}</p>`;
+        caption(`Frecuencias ampliado: leyendo el máximo de cada fila se obtiene la clave <b>${kFA}</b>.`);
+      }
+    }
+    box.innerHTML=h;
+  }};
+
+/* ---------- sección 4: chi cuadrado ---------- */
+function obsEsp(i,d){
+  const s=SUB[i], n=s.length, O=new Array(26).fill(0);
+  for(const c of s)O[(A.indexOf(c)-d+26)%26]++;
+  return {O:O,E:espF.map(p=>p/100*n),n:n};
+}
+const sCH={get total(){return L+54;},
+  dur(n){return n===0?9000:n===1?5000:n<28?480:n<53?850:n===53?4500:n<53+L?2600:6500;},
+  render(n){
+    let h=cabecera('4 · Método χ² (Pearson)');
+    if(n===0){
+      h+=`<p>Para cada letra candidata se <b>descifra</b> el subcriptograma con ese desplazamiento y se compara lo obtenido con lo que cabría esperar en español:</p><div class="dm-form" style="font-size:1.1em">χ² = Σ (O<sub>i</sub> − E<sub>i</sub>)² / E<sub>i</sub> &nbsp;&nbsp; con &nbsp; E<sub>i</sub> = n · p<sub>i</sub></div><p><b>O<sub>i</sub></b> es el número de veces que aparece la letra i en el texto descifrado, <b>p<sub>i</sub></b> su frecuencia en español y <b>n</b> el número de letras del subcriptograma. Cuanto más se parece el descifrado al español, <b>menor</b> es χ²: el mínimo señala la letra de la clave.</p>`;
+      caption('χ² mide la distancia entre las frecuencias observadas y las esperadas.');
+    }else{
+      const fin=n===L+53, i=n<=53?0:Math.min(n-53,L-1);
+      const d=n<28?0:n<53?n-27:bCH[i], j=n>=2&&n<28?n-2:-1;
+      const oe=obsEsp(i,d);
+      let dec='';for(const c of SUB[i])dec+=A[(A.indexOf(c)-d+26)%26].toLowerCase();
+      h+=`<div class="dm-flex"><div style="flex:1 1 620px;max-width:980px">${subTxt(i)}<p>Descifrado con la candidata <span class="dm-k">${A[d]}</span> (d = ${d}):<br><span class="dm-mono" style="color:darkblue;font-weight:bold;word-break:break-all">${dec}</span></p>${barrasOE(oe.O,oe.E,j,j>=0?j:undefined)}`;
+      if(j>=0){
+        let ac=0;for(let k=0;k<=j;k++)ac+=Math.pow(oe.O[k]-oe.E[k],2)/oe.E[k];
+        const t=Math.pow(oe.O[j]-oe.E[j],2)/oe.E[j];
+        h+=`<div class="dm-form">Letra <b>${A[j].toLowerCase()}</b>: O = ${oe.O[j]}, E = ${oe.n} · ${num(espF[j]/100,4)} = ${num(oe.E[j],2)} &nbsp;→&nbsp; (${oe.O[j]} − ${num(oe.E[j],2)})² / ${num(oe.E[j],2)} = ${num(t,2)} &nbsp;·&nbsp; suma acumulada: <b>${num(ac,2)}</b></div>`;
+      }else if(n===1)h+='<div class="dm-form">Se comparan, letra a letra, las barras observadas con las esperadas.</div>';
+      else h+=`<div class="dm-form">Candidata <span class="dm-k">${A[d]}</span>: χ² = <b>${num(CH[i][d],2)}</b></div>`;
+      h+='</div></div>';
+      if(n>=28)h+=tablaRes(CH,bCH,'val-min-chi',n<53?0:(fin?L:i+1),n<53?0:-1,d,n<53?d:-1);
+      if(n===1)caption(`C<sub>1</sub> con la candidata <b>A</b> (sin desplazamiento): frecuencias observadas frente a esperadas.`);
+      else if(n<28)caption(`C<sub>1</sub>, candidata <b>A</b>: se suma el término de cada letra, de la a a la z.`);
+      else if(n<53)caption(`C<sub>1</sub>, candidata <b>${A[d]}</b>: χ² = <b>${num(CH[0][d],2)}</b>.`);
+      else if(!fin)caption(`C<sub>${i+1}</sub>: el χ² mínimo es <b>${num(CH[i][bCH[i]],2)}</b>, con la candidata <b>${A[bCH[i]]}</b>. Letra ${i+1} de la clave: <b>${A[bCH[i]]}</b>.`);
+      else{
+        h+=`<p>Clave con χ²: <span class="dm-k dm-mono" style="font-size:1.2em;letter-spacing:2px">${kCH}</span> &nbsp;·&nbsp; con frecuencias ampliado: <span class="dm-mono">${kFA}</span>${kCH===kFA?' &nbsp;— los dos métodos coinciden.':''}</p>`;
+        caption(`χ²: leyendo el mínimo de cada fila se obtiene la clave <b>${kCH}</b>${kCH===kFA?', la misma que con frecuencias ampliado':''}.`);
+      }
+    }
+    box.innerHTML=h;
+  }};
+
+/* ---------- sección 5: la herramienta y salto al disco ---------- */
+function urlDisco(){
+  const k=$('claveFinal').value.toUpperCase().replace(/[^A-Z]/g,'');
+  return DISCO_URL+'#demo=disco&clave='+k+'&cripto='+T;   // al disco solo van las N_DEMO primeras letras
+}
+const sFin={total:4,dur:n=>[7000,7000,7000,0][n],render(n){
+  if(n===0){setMetodo('FREQ');const k=$('claveFinal').value;
+    caption(`En la herramienta, <b>frecuencias ampliado</b>: la misma tabla que acabamos de construir. Clave <b>${k}</b> y, debajo, el texto claro.`);}
+  else if(n===1){setMetodo('CHI');const k=$('claveFinal').value;
+    caption(`En la herramienta, <b>χ²</b>: los mínimos de cada fila dan la clave <b>${k}</b>.`);}
+  else if(n===2){
+    caption(`Clave obtenida: <b>${$('claveFinal').value}</b>. A continuación, el disco de cifrado descifra con ella las primeras ${T.length} letras del criptograma. <a href="${urlDisco()}" style="color:#f8c471">Abrir el disco ahora</a>`);}
+  else{caption('Abriendo el disco de cifrado…');window.location.href=urlDisco();}
+}};
+
+/* ---------- reproductor ---------- */
+const SECS=[
+  {name:'Longitud de clave',scene:sLong,stage:true},
+  {name:'Acumulación de frecuencias',scene:sAcc,stage:true},
+  {name:'Frecuencias ampliado',scene:sFA,stage:true},
+  {name:'χ² (Pearson)',scene:sCH,stage:true},
+  {name:'Herramienta y disco',scene:sFin,stage:false}
+];
+function buildBeats(){
+  dm.beats=[];dm.starts=[];
+  SECS.forEach((S,si)=>{dm.starts.push(dm.beats.length);
+    for(let n=0;n<S.scene.total;n++)dm.beats.push({sec:si,run:()=>{S.scene.render(n);return S.scene.dur(n);}});});
+}
+function fitBar(){document.documentElement.style.setProperty('--dmbar',bar.offsetHeight+'px');}
+function ui(){
+  const len=dm.beats.length,cur=Math.max(0,Math.min(dm.i,len)-1),s=dm.beats[cur].sec;
+  const end=s+1<dm.starts.length?dm.starts[s+1]:len;
+  $('dmPlay').textContent=dm.playing?'⏸ Pausa':(dm.i>=len?'↺ Repetir':'▶ Reproducir');
+  $('dmProg').textContent=SECS[s].name+' · paso '+(cur-dm.starts[s]+1)+' de '+(end-dm.starts[s]);
+  $('dmVel').textContent=num(factor(),1)+'×';
+  fitBar();
+}
+function go(i){
+  clearTimeout(dm.timer);
+  if(i>=dm.beats.length){dm.playing=false;ui();return;}
+  const b=dm.beats[i];
+  if(b.sec!==dm.sec){dm.sec=b.sec;stage.classList.toggle('on',SECS[b.sec].stage);stage.scrollTop=0;}
+  const dur=b.run(); dm.i=i+1; ui();
+  if(dm.playing&&dur>0)dm.timer=setTimeout(()=>go(dm.i),dur/factor());
+}
+function demoStart(){
+  if(!prepararDatos()){alert('Introduzca un criptograma de al menos 10 letras.');return;}
+  buildBeats(); dm.on=true;dm.playing=true;dm.sec=-1;dm.i=0;
+  bar.classList.add('on');document.body.classList.add('dm-on');go(0);
+}
+function demoExit(){
+  clearTimeout(dm.timer);dm.on=false;dm.playing=false;
+  stage.classList.remove('on');bar.classList.remove('on');document.body.classList.remove('dm-on');
+}
+function demoToggle(){
+  if(dm.playing){dm.playing=false;clearTimeout(dm.timer);ui();return;}
+  if(dm.i>=dm.beats.length){dm.i=0;dm.sec=-1;}
+  dm.playing=true;go(dm.i);
+}
+function demoStep(){dm.playing=false;clearTimeout(dm.timer);if(dm.i<dm.beats.length)go(dm.i);else ui();}
+function demoJump(dir){
+  const cur=Math.max(0,Math.min(dm.i,dm.beats.length)-1),s=dm.beats[cur].sec;
+  const t=dir<0?((cur===dm.starts[s]&&s>0)?s-1:s):s+1;
+  if(t>=SECS.length)return;
+  dm.sec=-1;go(dm.starts[t]);
+}
+$('bDemo').onclick=demoStart;
+$('dmPlay').onclick=demoToggle;
+$('dmStep').onclick=demoStep;
+$('dmPrev').onclick=()=>demoJump(-1);
+$('dmNext').onclick=()=>demoJump(1);
+$('dmExit').onclick=demoExit;
+$('dmSpeed').addEventListener('input',()=>{$('dmVel').textContent=num(factor(),1)+'×';});
+window.addEventListener('resize',()=>{if(dm.on)fitBar();});
+document.addEventListener('keydown',e=>{
+  if(!dm.on)return;
+  const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='BUTTON')return;
+  if(e.key===' '){demoToggle();e.preventDefault();}
+  else if(e.key==='Escape')demoExit();
+  else if(e.key==='ArrowRight'){demoStep();e.preventDefault();}
+});
+window.__demoCripto=dm;
+if(/demo/i.test(location.hash+location.search))demoStart();
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,1684 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cifrados clásicos: César, Trithemius, Vigenère, hebreos y Alberti · Belar Corte & Claude</title>
+<style>
+  :root{
+    --bg:#ffffff; --ink:#1b2a49; --muted:#475569; --line:#cbd5e1; --panel:#f8fafc;
+    --outer:#eef2ff; --outerStroke:#0432ff; --outerText:#0432ff; --outerNum:#334155;
+    --inner:#0b4f34; --innerStroke:#0b4f34; --innerText:#ffffff; --innerNum:#d1fae5;
+    --hl:#ffd166; --hlText:#111111; --accent:#7030a0; --clear:#0432ff; --cipher:#009051;
+  }
+  [data-theme="gris"]{
+    --outer:#e6e6e6; --outerStroke:#000000; --outerText:#000000; --outerNum:#222222;
+    --inner:#4d4d4d; --innerStroke:#000000; --innerText:#ffffff; --innerNum:#ececec;
+    --hl:#bdbdbd; --hlText:#000000; --clear:#000000; --cipher:#333333; --accent:#000000;
+  }
+  [data-theme="bw"]{
+    --outer:#ffffff; --outerStroke:#000000; --outerText:#000000; --outerNum:#000000;
+    --inner:#ffffff; --innerStroke:#000000; --innerText:#000000; --innerNum:#000000;
+    --hl:#cfcfcf; --hlText:#000000; --clear:#000000; --cipher:#000000; --accent:#000000;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,"Segoe UI",system-ui,-apple-system,Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.45}
+  header{padding:10px 20px 0}
+  .hrow{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;justify-content:space-between}
+  h1{margin:0;font-size:1.3rem}
+  .hctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  header p{margin:.15rem 0 0;color:var(--muted);font-size:.9rem;max-width:110ch;min-height:2.6em}
+  main{display:grid;grid-template-columns:minmax(300px,640px) minmax(300px,1fr);gap:18px;padding:6px 20px 24px;align-items:start}
+  @media (max-width:900px){main{grid-template-columns:1fr}}
+  #disc{width:100%;height:auto;max-height:86vh;touch-action:none;user-select:none;-webkit-user-select:none;outline:none}
+  #disc:focus-visible{outline:2px dashed var(--accent);outline-offset:4px}
+  #tblView{width:100%;aspect-ratio:1/1;max-height:86vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px;background:#fff}
+  #tblView[hidden]{display:none}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:10px}
+  .panel h2{margin:0 0 6px;font-size:1rem}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:5px 0}
+  label{font-size:.88rem;color:var(--muted)}
+  button,select,input,textarea{font:inherit}
+  button{border:1px solid var(--ink);background:#fff;color:var(--ink);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:.88rem}
+  button:hover:not(:disabled){background:#eef2ff}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button.primary{background:var(--ink);color:#fff}
+  button.primary:hover:not(:disabled){background:#2c3e66}
+  input[type=text],input[type=number],select,textarea{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:#fff;color:var(--ink)}
+  input[type=number]{width:4.5rem}
+  textarea{width:100%;min-height:44px;resize:vertical}
+  #adaptado{min-height:38px;background:#fffbe6}
+  .mono{font-family:"DejaVu Sans Mono",Consolas,monospace}
+  #bigd{font-size:1.4rem;font-weight:800;color:var(--accent);min-width:3.2rem;text-align:center}
+  #lookup{font-size:.92rem;min-height:2.9em}
+  .c-clear{color:var(--clear);font-weight:700}
+  .c-cipher{color:var(--cipher);font-weight:700}
+  .c-key{color:var(--accent);font-weight:700}
+  /* CAMPOS DE SALIDA CON SCROLL: texto preparado, criptograma/texto claro y segmentación no desbordan la ventana.
+     Se muestran ~2 líneas (≈70 caracteres según el ancho); a partir de ahí aparece scroll vertical.
+     Para cambiar el límite, modificar --lim-salida (número de líneas visibles). */
+  :root{--lim-salida:2.4}
+  #prepHint{word-break:break-all;overflow-y:auto;max-height:calc(var(--lim-salida) * 1.4em)}
+  #out{font-size:1.1rem;letter-spacing:.06em;word-break:break-all;min-height:1.5em;font-weight:700;
+       overflow-y:auto;max-height:calc(var(--lim-salida) * 1.5em)}
+
+  #seg{font-size:1rem;min-height:1.4em;line-height:1.5;word-break:break-all;overflow-y:auto;max-height:calc(var(--lim-salida) * 1.5em)}
+  /* TEXTO RECONOCIDO POR EL DICCIONARIO (#seg): recuadro propio con borde, franja de color a la izquierda y rótulo,
+     para distinguirlo del resultado descifrado (#out). Solo se ve cuando hay texto (:not(:empty)).
+     Palabras reconocidas: .ok (color y negrita) · tramos no reconocidos: .no (gris). */
+  #seg:not(:empty){border:1px solid var(--line);border-left:5px solid var(--clear);border-radius:6px;
+       background:rgba(127,127,127,.07);padding:4px 10px 6px;margin-top:8px;
+       flex-shrink:0;min-height:calc(1.1rem + 2 * 1.5em + 12px);max-height:calc(1.1rem + 3 * 1.5em + 12px)}
+  /* rótulo + al menos 2 líneas de texto visibles (hasta 3; a partir de ahí, scroll) */
+  #seg:not(:empty)::before{content:"Reconocido con el diccionario";display:block;font-size:.72rem;
+       font-weight:400;color:var(--muted);letter-spacing:.02em}
+  #seg .ok{color:var(--clear);font-weight:700}
+  #seg .no{color:#94a3b8}
+  [data-theme="bw"] #seg .no,[data-theme="gris"] #seg .no{color:#777}
+  #segInfo{font-size:.8rem;color:var(--muted)}
+  table{border-collapse:collapse;font-size:.82rem;width:100%}
+  th,td{border:1px solid var(--line);padding:2px 5px;text-align:center}
+  th{background:#eef2f7}
+  tr.cur td{background:var(--hl);color:var(--hlText)}
+  /* TABLA DE PASOS: se ven como máximo 15 resultados; el resto, con scroll. La altura exacta (--tbl15) la calcula
+     renderTable() midiendo las filas; para cambiar el número, modificar FILAS_VISIBLES en el script. */
+  .scroll{max-height:var(--tbl15,380px);overflow:auto;border-radius:6px}
+  .scroll th{position:sticky;top:0;z-index:1}
+  #speed{accent-color:var(--ink)}
+  #speed.fast{accent-color:#dc2626}
+  @media (min-width:901px){
+    #right{height:calc(100vh - var(--hh,100px) - 32px);min-height:560px;display:flex;flex-direction:column}
+    #right .panel{margin-bottom:8px}
+    #right .panel.msg{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;margin-bottom:4px}
+    #right .panel.msg .scroll{flex:0 1 auto;min-height:60px;max-height:var(--tbl15,380px)}
+    #right .foot{flex:0 0 auto}
+  }
+  .hint{font-size:.8rem;color:var(--muted)}
+  .lic{font-size:.82rem;line-height:1.25;color:darkblue;margin-top:4px;text-align:left}
+  @media (min-width:901px){#disc,#tblView{max-height:max(380px,calc(100vh - var(--hh,100px) - 215px))}#tblView{max-width:calc(100vh - var(--hh,100px) - 215px)}}
+  .lic div{margin-bottom:2px}
+  .lic a{color:inherit}
+  #bInfo{margin-left:auto}
+  .err{color:#b91c1c;font-size:.85rem}
+  .seg{display:inline-flex;border:1px solid var(--ink);border-radius:8px;overflow:hidden}
+  .seg button{border:0;border-radius:0;border-right:1px solid var(--ink);padding:4px 9px}
+  .seg button:last-child{border-right:0}
+  .seg button.on{background:var(--ink);color:#fff}
+  details summary{cursor:pointer;font-size:.8rem;color:var(--muted)}
+  /* vista de tablas */
+  .tv{border-collapse:collapse;table-layout:fixed;width:100%;font-family:"DejaVu Sans Mono",Consolas,monospace}
+  .tv th,.tv td{border:1px solid #d5dbe5;padding:0;text-align:center;font-weight:700;line-height:1.55;overflow:hidden}
+  .tv th{background:#eef2f7;font-weight:800}
+  .tv th.lab{background:#e2e8f0;color:var(--accent)}
+  .tv td.c{color:var(--cipher)}
+  .tv .num td,.tv .num th{font-weight:500;color:#475569;font-size:.85em;background:#f8fafc}
+  .tv td.rowhl,.tv th.rowhl{background:#fff1c2}
+  .tv td.colhl{background:#e6f0ff}
+  .tv td.cellhl{background:var(--hl);color:var(--hlText);outline:2px solid var(--accent);outline-offset:-2px}
+  .tv th.clr{color:var(--clear)}
+  .tv tr.gr{cursor:pointer}
+  .tvcap{font-size:.78rem;color:var(--muted);margin:4px 2px}
+  #printArea{display:none}
+  /* ---------- demostración automática ---------- */
+  .dm-stage{position:fixed;left:0;right:0;top:0;bottom:var(--dmbar,150px);background:#fffdf7;z-index:50;display:none;overflow:auto;padding:12px 18px;gap:20px;align-items:flex-start}
+  .dm-stage.on{display:flex}
+  .dm-left{flex:0 0 auto;width:min(58vw,calc(100vh - var(--dmbar,150px) - 78px))}
+  .dm-right{flex:1 1 260px;min-width:240px;font-size:1.05rem;padding-top:46px}
+  @media (max-width:800px){.dm-stage.on{flex-direction:column}.dm-left{width:100%}.dm-right{padding-top:0}}
+  .dm-title{margin:0 0 8px;font-size:1.5rem;color:var(--clear)}
+  .dm-tab{border-collapse:separate;border-spacing:1px;table-layout:fixed;width:100%;font-size:12px}
+  .dm-tab th,.dm-tab td{border:0;padding:0;height:var(--u,20px);line-height:var(--u,20px);text-align:center;overflow:hidden;font-weight:500;transition:background-color .2s,opacity .2s}
+  .dm-tab th.k{background:transparent}
+  .dm-tab th.ch{background:#dbeafe;color:var(--clear)}
+  .dm-tab th.rh{background:#f6bdf0;color:var(--accent)}
+  .dm-tab td.rn{background:#fff;color:var(--accent);font-size:.85em}
+  .dm-tab td.c{background:#e6f1df;color:#2f5d1e}
+  .dm-tab.focus td.c{opacity:.5}
+  .dm-tab.focus td.c.hr,.dm-tab.focus td.c.hc,.dm-tab.focus td.c.hr2{opacity:1}
+  .dm-tab td.c.hr{background:#fbd3f6}
+  .dm-tab td.c.hr2{background:#f39fe8;font-weight:800}
+  .dm-tab td.c.hc{background:#cfe0ff}
+  .dm-tab td.c.hx{background:var(--hl);color:var(--hlText);font-weight:800;border-radius:50%;box-shadow:0 0 0 2px var(--cipher) inset;opacity:1}
+  .dm-tab th.on{font-weight:800;box-shadow:0 0 0 2.5px currentColor inset}
+  .dm-tab td.rn.on{font-weight:800;background:#f6bdf0}
+  .dm-list{margin:.4em 0;padding-left:1.2em}
+  .dm-list li{margin:.35em 0}
+  .dm-list li.cur{background:var(--hl);color:var(--hlText);border-radius:6px;padding:1px 6px;margin-left:-6px}
+  .dm-strip{border-collapse:collapse;width:auto;margin:10px 0;font-size:1.05rem}
+  .dm-strip th,.dm-strip td{border:0;padding:3px 0;width:1.55em;text-align:center;font-weight:700;background:transparent}
+  .dm-strip th{width:auto;text-align:left;padding-right:10px;font-weight:600;color:var(--muted);font-size:.8em;white-space:nowrap}
+  .dm-strip tr.rk td{background:#fbe6f9;color:var(--accent)}
+  .dm-strip tr.rc td{background:#e3efda;color:var(--cipher)}
+  .dm-strip tr.rp td{background:#dbeafe;color:var(--clear)}
+  .dm-strip td.cur{background:var(--hl)!important;color:var(--hlText)!important}
+  .dm-bar{position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--ink);color:#fff;padding:8px 14px 10px;display:none;box-shadow:0 -4px 14px rgba(0,0,0,.25)}
+  .dm-bar.on{display:block}
+  .dm-bar label{color:#e2e8f0}
+  .dm-cap{min-height:2.7em;font-size:1rem;margin-bottom:4px}
+  .dm-cap .c-clear{color:#9ec1ff}.dm-cap .c-cipher{color:#7ee2a8}.dm-cap .c-key{color:#e6b3ff}
+  .dm-bar .dm-strip{margin:2px 0 6px;font-size:.95rem}
+  .dm-bar .dm-strip th{color:#cbd5e1}
+  .dm-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .dm-ctl #dmPlay{min-width:8.2em;background:var(--hl);color:#111;border-color:var(--hl);font-weight:700}
+  .dm-ctl #dmProg{margin-left:auto;font-size:.85rem;color:#cbd5e1}
+  .dm-ctl #dmVel{min-width:3em;font-size:.85rem}
+  body.dm-on header p{display:none}
+  body.dm-on #disc{max-height:max(300px,calc(100vh - var(--dmbar,190px) - 112px))}
+  @media print{.dm-stage,.dm-bar{display:none!important}}
+  @media print{
+    @page{size:A4;margin:0}
+    html,body{margin:0;padding:0;background:#fff}
+    body>*:not(#printArea){display:none!important}
+    #printArea{display:block}
+    .pg{width:210mm;height:297mm;page-break-after:always;overflow:hidden}
+    .pg:last-child{page-break-after:auto}
+    .pg svg{display:block}
+  }
+</style>
+</head>
+<body data-theme="color">
+<header>
+  <div class="hrow">
+    <h1 id="title">Cifrados clásicos</h1>
+    <div class="hctl noprint">
+      <label>Cifrado
+        <select id="method" aria-label="Método de cifrado">
+          <optgroup label="Cifrados hebreos">
+            <option value="atbash">ATBASH (espejo)</option>
+            <option value="albam">ALBAM (rotación 13)</option>
+            <option value="atbah">ATBAH (por tramos)</option>
+          </optgroup>
+          <optgroup label="César">
+            <option value="caesar">César (d fijo)</option>
+          </optgroup>
+          <optgroup label="Alberti (anillo de 30 símbolos)">
+            <option value="albfijo">Alberti, índice sobre el disco fijo</option>
+            <option value="albmovil">Alberti, índice sobre el disco móvil</option>
+          </optgroup>
+          <optgroup label="Trithemius">
+            <option value="trith">Trithemius, tabula recta (d = posición)</option>
+            <option value="aversa">Trithemius, tabula aversa (ZYX … A, d = posición)</option>
+          </optgroup>
+          <optgroup label="Vigenère">
+            <option value="vig">Vigenère (d = letra de la clave)</option>
+          </optgroup>
+        </select>
+      </label>
+      <span class="seg" id="viewSeg"><button data-v="disc" class="on">Disco</button><button data-v="table">Tabla</button></span>
+      <button id="bDemoT" class="primary" title="Reproduce la tabla de Trithemius y descifra un criptograma con el disco, paso a paso">▶ Demo Trithemius</button>
+      <button id="bDemo" class="primary" title="Reproduce la tabla de Vigenère y descifra un criptograma con el disco, paso a paso">▶ Demo Vigenère</button>
+    </div>
+  </div>
+  <p id="desc" class="noprint"></p>
+</header>
+<main>
+  <section>
+    <svg id="disc" viewBox="-20 -20 640 640" tabindex="0" role="img" aria-label="Disco de cifrado con dos anillos: letras claras fijas y letras cifradas giratorias, con sus números de posición"></svg>
+    <div id="tblView" hidden></div>
+    <div class="row noprint" style="justify-content:center">
+      <button id="bRight" title="Giro horario: d disminuye">↻ Girar &minus;1</button>
+      <button id="bLeft" title="Giro antihorario: d aumenta">↺ Girar +1</button>
+      <span id="bigd" class="mono">d = 0</span>
+      <label>d <input type="number" id="dNum" min="0" max="29" value="0"></label>
+      <button id="bReset">d = 0</button>
+      <button id="bRot13">ROT13</button>
+    </div>
+    <p class="hint noprint" id="dragHint" style="text-align:center;margin:0">Arrastra el anillo interior con el ratón o el dedo, o usa las flechas ← → del teclado.</p>
+
+    <div class="lic noprint"><br><br>
+      <div>Criptografía clásica, discos de cifrado | Criptografía clásica, cifradores/descifradores | Criptografía clásica, criptoanálisis · 
+      (c) 2026 <a href="mailto:aleph54@protonmail.com">Belarmino Corte</a> is licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="license noopener">CC BY-NC-SA 4.0</a></div><br>
+      <div>Criptografía clásica · (c) 2024 <a href="mailto:aleph54@protonmail.com">Belarmino Corte</a> is licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="license noopener">CC BY-NC-SA 4.0</a></div><br>
+      <div>Los cifrados de Alberti. Índice sobre el disco móvil/fijo · 
+      (c) 2026 <a href="mailto:aleph54@protonmail.com">Belarmino Corte</a> is licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="license noopener">CC BY-NC-SA 4.0</a></div><br>
+      <div>To view a copy of these licenses, visit <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="license noopener">https://creativecommons.org/licenses/by-nc-sa/4.0/</a><br><br>
+      <img src="https://mirrors.creativecommons.org/presskit/icons/cc.svg" alt="" style="max-width: 2em;max-height:2em;margin-left: .2em;">
+        <img src="https://mirrors.creativecommons.org/presskit/icons/by.svg" alt="" style="max-width: 2em;max-height:2em;margin-left: .2em;">
+        <img src="https://mirrors.creativecommons.org/presskit/icons/nc.svg" alt="" style="max-width: 2em;max-height:2em;margin-left: .2em;">
+        <img src="https://mirrors.creativecommons.org/presskit/icons/sa.svg" alt="" style="max-width: 2em;max-height:2em;margin-left: .2em;"></div>
+    </div> 
+  </section>
+
+  <section id="right">
+    <div class="panel noprint">
+      <h2>Ver y comprobar</h2>
+      <div id="lookup" class="mono">Pulsa una letra de cualquiera de los anillos o escríbela: <input type="text" id="oneLetter" maxlength="1" size="2" class="mono" aria-label="Letra"></div>
+      <div class="row">
+        <label>Aspecto</label>
+        <span class="seg" id="themeSeg"><button data-t="color" class="on">Color</button><button data-t="gris">Grises</button><button data-t="bw">B/N</button></span>
+        <button id="bPrint" title="Imprime los dos discos (base e interior) para recortarlos">🖨 Imprimir discos</button>
+        <label><input type="checkbox" id="prBlank"> con disco en blanco</label>
+      </div>
+      <div class="row" id="alphaRow">
+        <label id="alphaLbl">Alfabeto interior</label>
+        <input type="text" id="alpha" class="mono" size="30" value="ABCDEFGHIJKLMNOPQRSTUVWXYZ" spellcheck="false" aria-label="Alfabeto del anillo interior">
+        <button id="bAlphaReset">ABC … Z</button>
+        <button id="bAlphaRnd" style="display:none">🎲 Al azar</button>
+      </div>
+      <div class="row" id="idxRow" style="display:none">
+        <label id="idxLbl">Letra índice</label>
+        <select id="idxSel" class="mono" aria-label="Letra índice"></select>
+        <span id="idxInfo" class="hint"></span>
+      </div>
+      <div class="hint" id="alphaHint"></div>
+      <div id="alphaErr" class="err"></div>
+    </div>
+
+    <div class="panel noprint msg">
+      <h2>Cifrar o descifrar un mensaje paso a paso</h2>
+      <div class="row">
+        <span id="keyWrap" style="display:none"><label>Clave <input type="text" id="key" class="mono" size="12" value="CELAYA"></label></span>
+        <span class="seg" id="dirSeg"><button data-m="enc" class="on">Cifrar</button><button data-m="dec">Descifrar</button></span>
+        <button id="bSwap" title="Pasa el resultado al cuadro de texto y cambia a Descifrar">⇄ Descifrar este resultado</button>
+        <button id="bInfo" title="Abre el PDF informativo del cifrado seleccionado en una ventana aparte">ⓘ Info</button>
+      </div>
+      <textarea id="msg" spellcheck="false" aria-label="Mensaje">Nuestras vidas son los ríos</textarea>
+      <div id="albWrap" style="display:none">
+        <div class="row" style="margin:3px 0"><label id="adLbl">Texto adaptado</label><button id="bRand">🎲 Reasignar claves al azar</button></div>
+        <textarea id="adaptado" class="mono" spellcheck="false" aria-label="Texto adaptado con claves"></textarea>
+      </div>
+      <div class="hint" id="prepHint"></div>
+      <div class="row">
+        <button id="bStep" class="primary">Paso ▶</button>
+        <button id="bAll">Todo ▶▶</button>
+        <button id="bMsgReset">⏮ Reiniciar</button>
+        <label>velocidad <input type="range" id="speed" min="150" max="1400" value="775" title="A la derecha, más rápido"></label>
+      </div>
+      <div id="out" class="mono"></div>
+      <div id="seg"></div>
+      <div id="segInfo"></div>
+      <div id="err" class="err"></div>
+      <div class="scroll"><table id="tbl"></table></div>
+      <details class="noprint"><summary>Diccionario (comprobación del descifrado)</summary>
+        <div class="row"><label><input type="checkbox" id="dictOn" checked> Reconocer palabras al descifrar</label>
+        <label>Añadir palabras <input type="text" id="dictExtra" size="26" placeholder="separadas por comas" spellcheck="false"></label></div>
+      </details>
+    </div>
+    <div class="hint noprint foot" id="foot"></div>
+  </section>
+</main>
+<div id="printArea"></div>
+<div id="dmStage" class="dm-stage noprint" aria-live="polite">
+  <div class="dm-left" id="dmLeft"></div>
+  <div class="dm-right" id="dmRight"></div>
+</div>
+<div id="dmBar" class="dm-bar noprint">
+  <div id="dmCap" class="dm-cap"></div>
+  <div id="dmWin"></div>
+  <div class="dm-ctl">
+    <button id="dmPrev" title="Volver al inicio de la sección (o a la anterior)">⏮</button>
+    <button id="dmPlay">⏸ Pausa</button>
+    <button id="dmStep" title="Avanza un solo paso y se detiene">Paso ▶</button>
+    <button id="dmNext" title="Saltar a la sección siguiente">⏭</button>
+    <label>lento <input type="range" id="dmSpeed" min="-15" max="30" value="0" aria-label="Velocidad de la demostración"> rápido</label>
+    <span id="dmVel" class="mono"></span>
+    <span id="dmProg"></span>
+    <button id="dmExit">✕ Salir</button>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var NS='http://www.w3.org/2000/svg';
+var C=300, R_OUT_O=290, R_OUT_I=222, R_IN_O=214, R_IN_I=146;
+var R_LET_OUT=268, R_NUM_OUT=240, R_LET_IN=197, R_NUM_IN=166;
+var STD='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+var ALB_OUT='abcdefghijklmnopqrstuvwxyz1234';
+var ALB_IN='ACEGIKÇMOQ#TVXZ&YWUSRPNLÑJHFDB';
+var REV='zyxwvutsrqponmlkjihgfedcba';
+var REVU=REV.toUpperCase();   // alfabeto de cifrado de la tabula aversa: ZYX…CBA
+
+/* ---------- diccionario ---------- */
+/* ============================================================================
+   DICCIONARIO Y SEGMENTACIÓN (integrados). Son los mismos que usan las herramientas de criptoanálisis
+   (criptoanalisis_comun.js): un único diccionario CRIPTO_DICC_BASE y un único algoritmo cripto_separarPalabras.
+   Para añadir palabras de forma permanente, edita CRIPTO_DICC_BASE (minúsculas, sin acentos ni ñ).
+   ============================================================================ */
+const CRIPTO_DICC_BASE = [
+  'a', 'abre', 'abren', 'abril', 'abrir', 'abro', 'abuela', 'abuelo', 'aca', 'acabar', 'aceite', 'aceptar',
+  'acompana', 'adecuado', 'ademas', 'advierte', 'afin', 'agosto', 'agua', 'aguila', 'ahi', 'ahora', 'aire',
+  'al', 'aladas', 'albam', 'alberti', 'alborotan', 'alcanzar', 'alegre', 'alegria', 'alfabeto', 'alfabetos',
+  'algo', 'algodones', 'alguien', 'algun', 'alguna', 'algunas', 'alguno', 'algunos', 'algvn', 'alla', 'alli',
+  'alma', 'almohadas', 'alta', 'alto', 'altura', 'alumna', 'alumno', 'ama', 'amado', 'aman', 'amanezcan',
+  'amante', 'amarillo', 'amiga', 'amigo', 'amo', 'amor', 'amores', 'amortigua', 'ana', 'ancho', 'anda',
+  'andar', 'angel', 'anillo', 'anillos', 'ano', 'anos', 'ante', 'antes', 'antigua', 'antiguo', 'aparecer',
+  'apellido', 'aportaciones', 'aquel', 'aquella', 'aquellas', 'aquello', 'aquellos', 'aqui', 'arbol',
+  'arboles', 'arenas', 'arma', 'armas', 'arroyo', 'arte', 'asi', 'asiento', 'ataque', 'atbah', 'atbash',
+  'atras', 'aun', 'aunque', 'ayer', 'azucar', 'azucenas', 'azul', 'azvl', 'baile', 'baio', 'baja', 'bajo',
+  'balazos', 'barco', 'baroja', 'bastante', 'batalla', 'bella', 'bellaso', 'bello', 'besos', 'bien',
+  'blanca', 'blanco', 'boca', 'borde', 'bosque', 'bosqves', 'brazo', 'brazos', 'buena', 'buenas', 'bueno',
+  'buenos', 'bullanguero', 'busca', 'buscan', 'buscar', 'busco', 'caballero', 'caballo', 'caballos', 'cabe',
+  'cabeza', 'cada', 'cae', 'caen', 'caer', 'caigo', 'callada', 'calle', 'cama', 'cambia', 'cambian',
+  'cambiar', 'cambio', 'caminante', 'camino', 'caminos', 'campo', 'cancion', 'canciones', 'capitan', 'cara',
+  'carnal', 'carne', 'carretera', 'carta', 'cartas', 'casa', 'casas', 'caso', 'casos', 'castillo', 'cautivo',
+  'centro', 'cerebro', 'cerezas', 'cerezo', 'cero', 'cesar', 'ciclo', 'cielo', 'cien', 'ciencia', 'ciencias',
+  'ciento', 'cierra', 'cierran', 'cierro', 'cierta', 'cierto', 'cifra', 'cifrado', 'cifrados', 'cifras',
+  'cinco', 'cincuenta', 'cine', 'circulo', 'cirujanos', 'ciudad', 'ciudades', 'clara', 'claro', 'clase',
+  'clave', 'claves', 'cobre', 'cocina', 'codicia', 'codigo', 'codigos', 'coleccion', 'colina', 'color',
+  'comenzar', 'como', 'comprender', 'con', 'conde', 'conoce', 'conocen', 'conocer', 'conocido', 'conozco',
+  'conseguir', 'considerar', 'constante', 'contar', 'contempla', 'continua', 'continuo', 'contra',
+  'convertir', 'corazon', 'corazones', 'cordero', 'cordura', 'correcta', 'correctas', 'correcto',
+  'correctos', 'corta', 'corto', 'cosa', 'cosas', 'costa', 'crear', 'cree', 'creen', 'creer', 'creo',
+  'crezcan', 'cuadrado', 'cuadro', 'cual', 'cuales', 'cualquier', 'cuando', 'cuanta', 'cuantas', 'cuanto',
+  'cuantos', 'cuarenta', 'cuarto', 'cuatro', 'cuello', 'cuencas', 'cuenta', 'cuentan', 'cuento', 'cuentos',
+  'cuerpo', 'cuerpos', 'cuyas', 'cuyo', 'da', 'daba', 'dama', 'damos', 'dan', 'dar', 'dare', 'das', 'de',
+  'deber', 'debil', 'decia', 'decimos', 'decir', 'dedo', 'dedos', 'definida', 'deiar', 'deja', 'dejadme',
+  'dejar', 'deje', 'dejo', 'del', 'delitos', 'della', 'demas', 'demasiado', 'denominado', 'des',
+  'descifrado', 'desde', 'desgracias', 'desierta', 'desplazamiento', 'desprecio', 'desprendo', 'despues',
+  'destino', 'detras', 'dia', 'diablo', 'dias', 'dice', 'dicen', 'dices', 'diciembre', 'dientes', 'dieron',
+  'diez', 'diferente', 'dificil', 'digo', 'dijeron', 'dijo', 'dinero', 'dio', 'dios', 'dire', 'dirigir',
+  'disco', 'discos', 'distribuir', 'doblon', 'dolor', 'domingo', 'don', 'dona', 'donde', 'dos', 'doy',
+  'duque', 'durante', 'duras', 'ejemplo', 'ejercito', 'el', 'elevara', 'ella', 'ellas', 'ellos', 'empezar',
+  'empieza', 'empiezan', 'empiezo', 'en', 'enamorado', 'encontrar', 'encuentra', 'encuentran', 'encuentro',
+  'enemigo', 'enemigos', 'enero', 'enganosas', 'enredadera', 'ensayo', 'ensayos', 'entender', 'enterrado',
+  'entonces', 'entra', 'entrada', 'entran', 'entrar', 'entre', 'entro', 'era', 'eramos', 'eran', 'erario',
+  'eras', 'eres', 'es', 'esa', 'esas', 'escribe', 'escriben', 'escribir', 'escribo', 'escudo', 'ese', 'eso',
+  'esos', 'espada', 'espalda', 'espana', 'espantan', 'espantosa', 'espera', 'esperan', 'esperanza',
+  'esperar', 'espero', 'espia', 'espias', 'espinos', 'espumas', 'esta', 'estaba', 'estaban', 'estado',
+  'estais', 'estamos', 'estan', 'estar', 'estare', 'estas', 'estatua', 'este', 'estelas', 'esto', 'estos',
+  'estoy', 'estrecho', 'estrella', 'estrellas', 'estudiar', 'estuvo', 'existir', 'explicar', 'expresar',
+  'facil', 'fama', 'familia', 'favor', 'fe', 'fea', 'febrero', 'feliz', 'feo', 'fiero', 'fiesta', 'fin',
+  'final', 'flecha', 'flor', 'floreceran', 'florencia', 'flores', 'flota', 'fondo', 'forma', 'formar',
+  'formas', 'formidable', 'fortuna', 'frase', 'frases', 'fruta', 'fruto', 'frutos', 'fue', 'fuego', 'fuente',
+  'fueron', 'fuerte', 'fui', 'fuimos', 'fuiste', 'funcion', 'futura', 'galante', 'gana', 'ganan', 'ganar',
+  'gano', 'garra', 'gato', 'gatos', 'general', 'generoso', 'genova', 'gente', 'gentiles', 'giglio', 'gloria',
+  'golpes', 'gran', 'grana', 'grande', 'grandes', 'gris', 'gritar', 'grupo', 'guerra', 'gvsta', 'ha',
+  'haber', 'habia', 'habian', 'habla', 'hablan', 'hablar', 'hablo', 'hace', 'hacemos', 'hacen', 'hacer',
+  'hacerse', 'haces', 'hacia', 'hacian', 'hago', 'han', 'hara', 'hare', 'has', 'hasta', 'hay', 'haya', 'he',
+  'hebreo', 'hebreos', 'hecho', 'hemos', 'herida', 'hermana', 'hermano', 'hermosa', 'hermoso', 'hicieron',
+  'hierro', 'hija', 'hijo', 'historia', 'historias', 'hizo', 'hoja', 'hojas', 'hola', 'hombre', 'hombres',
+  'honor', 'honrada', 'honrado', 'hora', 'hospitales', 'hoy', 'hubo', 'huerto', 'hueso', 'humano', 'humillo',
+  'iabon', 'iba', 'iban', 'idea', 'ideas', 'iglesia', 'igual', 'imperio', 'importante', 'imposible',
+  'indias', 'ingravidos', 'inquieto', 'insoportable', 'intensa', 'invierno', 'ir', 'ire', 'isla', 'jamas',
+  'jardin', 'joven', 'juan', 'juego', 'juegos', 'jueves', 'julio', 'junio', 'junto', 'justicia', 'juzgar',
+  'kundera', 'la', 'labios', 'lado', 'lados', 'lago', 'larga', 'largo', 'las', 'le', 'leche', 'lee', 'leen',
+  'leer', 'lengua', 'lenta', 'leo', 'leon', 'les', 'letra', 'letras', 'levedad', 'ley', 'libertad', 'libre',
+  'libro', 'libros', 'linea', 'lineas', 'llamar', 'llanto', 'llanura', 'llega', 'llegan', 'llegar', 'llego',
+  'lleva', 'llevada', 'llevan', 'llevar', 'llevo', 'lluvia', 'lo', 'lobo', 'locura', 'lodo', 'lograr', 'los',
+  'lucho', 'luego', 'lugar', 'lugares', 'luis', 'luna', 'lunes', 'luz', 'lvgar', 'machado', 'madre',
+  'madrugada', 'maestra', 'maestro', 'mal', 'mala', 'malas', 'malo', 'malos', 'manana', 'manchega', 'manera',
+  'mano', 'manos', 'manrique', 'mantener', 'mapa', 'mapas', 'mar', 'maria', 'martes', 'marzo', 'mas',
+  'matematica', 'matematicas', 'mayo', 'mayor', 'me', 'mediante', 'medica', 'medico', 'medio', 'mejor',
+  'memoria', 'menor', 'menos', 'mensaje', 'mensajes', 'mente', 'mentira', 'mes', 'mesa', 'metodo', 'mi',
+  'miedo', 'miel', 'mientras', 'miercoles', 'mil', 'milan', 'minuto', 'mira', 'mirada', 'miran', 'mirar',
+  'miro', 'mis', 'misma', 'mismas', 'mismo', 'mismos', 'moderna', 'moderno', 'modo', 'molesta', 'momento',
+  'momentos', 'moneda', 'montana', 'monte', 'morir', 'mostrar', 'mucha', 'muchas', 'mucho', 'muchos',
+  'muere', 'mueren', 'muerte', 'muertes', 'muestra', 'muestran', 'mujer', 'mujeres', 'mundo', 'murio',
+  'muro', 'musica', 'muy', 'mvndos', 'nace', 'nacen', 'nacieron', 'nacio', 'nada', 'nadie', 'nariz', 'nave',
+  'necesario', 'necesitar', 'necios', 'negra', 'negro', 'ni', 'nieve', 'nina', 'ninas', 'ninguna', 'ninguno',
+  'nino', 'ninos', 'no', 'noche', 'nocturna', 'nombre', 'norte', 'nos', 'nosotros', 'novela', 'novelas',
+  'noventa', 'noviembre', 'nube', 'nubes', 'nuestra', 'nuestras', 'nuestro', 'nuestros', 'nueva', 'nuevas',
+  'nueve', 'nuevo', 'nuevos', 'numero', 'numeros', 'nunca', 'nvestro', 'nvnca', 'o', 'obispo', 'obra',
+  'obras', 'oceano', 'ochenta', 'ocho', 'octubre', 'ocurrir', 'odia', 'odio', 'oeste', 'oido', 'oigo', 'oir',
+  'ojo', 'ojos', 'opiniones', 'opresion', 'oreja', 'orilla', 'oro', 'oscura', 'oscuro', 'oso', 'otono',
+  'otra', 'otras', 'otro', 'otros', 'oye', 'oyen', 'padecella', 'padre', 'pais', 'paises', 'pajaro',
+  'pajaros', 'palabra', 'palabras', 'palacio', 'palido', 'paloma', 'pan', 'papa', 'papel', 'para', 'parecer',
+  'parecido', 'pared', 'parte', 'partes', 'partir', 'pasa', 'pasaba', 'pasan', 'pasar', 'pasaron',
+  'pasiones', 'paso', 'patibulo', 'paz', 'peces', 'pecho', 'pedir', 'pedro', 'pelearon', 'pelo', 'pena',
+  'pensamiento', 'pensar', 'peor', 'pequena', 'pequeno', 'perder', 'perfumada', 'permitir', 'pero', 'perro',
+  'perros', 'persegvi', 'persona', 'personas', 'pervivo', 'pescado', 'pez', 'pide', 'piden', 'pido', 'pie',
+  'piedra', 'piedras', 'piel', 'piensa', 'piensan', 'pienso', 'pierde', 'pierden', 'pierdo', 'pierna',
+  'piernas', 'pies', 'pintada', 'pintarse', 'pintura', 'pio', 'pisar', 'planta', 'plata', 'playa', 'plaza',
+  'plegando', 'pluma', 'pobre', 'poca', 'pocas', 'poco', 'pocos', 'podemos', 'poder', 'poderosa', 'poderoso',
+  'podia', 'podian', 'podra', 'poema', 'poemas', 'poeta', 'polialfabetico', 'pompas', 'pondra', 'pone',
+  'ponen', 'poner', 'pongo', 'por', 'porque', 'posible', 'posicion', 'precio', 'pregunta', 'preguntar',
+  'presentar', 'prima', 'primavera', 'primer', 'primera', 'primero', 'primo', 'principe', 'principio',
+  'problema', 'producir', 'profano', 'profesor', 'profesora', 'progreso', 'pronto', 'propia', 'propio',
+  'pudo', 'pueblo', 'pueblos', 'puede', 'pueden', 'puedes', 'puedo', 'puerta', 'puerto', 'pues', 'punto',
+  'puntos', 'pura', 'puro', 'puso', 'que', 'quedar', 'queremos', 'querer', 'queria', 'querian', 'quien',
+  'quienes', 'quiere', 'quieren', 'quieres', 'quiero', 'quietas', 'quieto', 'quiso', 'quiza', 'qve',
+  'qvebrarse', 'qveda', 'rama', 'ramas', 'rayo', 'razon', 'real', 'realizar', 'recibe', 'reciben', 'recibir',
+  'recibo', 'reconocer', 'recordar', 'recuerda', 'recuerdan', 'recuerdo', 'regresara', 'reina', 'reliquias',
+  'respuesta', 'resultar', 'retonaran', 'retono', 'revolcado', 'rey', 'rica', 'rico', 'rio', 'rios', 'roja',
+  'rojo', 'roma', 'rosa', 'rosas', 'rot', 'rueda', 'ruidosa', 'ruinosa', 'sabado', 'sabana', 'sabe', 'saben',
+  'saber', 'sabia', 'sabian', 'saca', 'sacan', 'sacar', 'sacrilego', 'sal', 'sala', 'sale', 'salen', 'salgo',
+  'salida', 'salio', 'salir', 'sangre', 'sangro', 'santa', 'santo', 'savia', 'sciencia', 'se', 'sea',
+  'secretario', 'secreto', 'secretos', 'seguir', 'segun', 'segundo', 'seis', 'semana', 'sencillo', 'senda',
+  'senor', 'senora', 'sentir', 'sepa', 'sepan', 'sepas', 'septiembre', 'ser', 'sera', 'seran', 'seria',
+  'servir', 'sesenta', 'setenta', 'si', 'siempre', 'siendo', 'siente', 'sienten', 'siento', 'sierra',
+  'siete', 'siglo', 'siglos', 'sigo', 'sigue', 'siguen', 'silencio', 'silenciosas', 'silencioso', 'silla',
+  'sin', 'sino', 'sirve', 'sirven', 'sistema', 'sitio', 'so', 'soberbio', 'sobre', 'sois', 'sol', 'sola',
+  'soldado', 'solo', 'sombra', 'somos', 'son', 'soy', 'su', 'suave', 'suelo', 'sueno', 'suenos', 'suerte',
+  'suficiente', 'sufrimiento', 'supo', 'suponer', 'sur', 'sus', 'svbitamente', 'svtiles', 'tal', 'talada',
+  'talado', 'tales', 'tambien', 'tampoco', 'tan', 'tanta', 'tantas', 'tanto', 'tantos', 'tarde', 'te',
+  'teatro', 'techo', 'temblar', 'tememos', 'templo', 'tempranas', 'temprano', 'tenaz', 'tendra', 'teneis',
+  'tenemos', 'tener', 'tengo', 'tenia', 'tenian', 'tercero', 'termina', 'terminan', 'terminar', 'termino',
+  'texto', 'tia', 'tiempo', 'tiempos', 'tiene', 'tienen', 'tienes', 'tierra', 'tierras', 'tinta', 'tio',
+  'tipo', 'tirano', 'tocar', 'toda', 'todas', 'todavia', 'todo', 'todos', 'togas', 'toma', 'tomar', 'tomas',
+  'tome', 'tomo', 'tormenta', 'torno', 'toro', 'torre', 'trabaja', 'trabajan', 'trabajar', 'trabajo',
+  'tradicion', 'trae', 'traen', 'traer', 'trajeron', 'trajo', 'tras', 'trata', 'tratar', 'treinta', 'tres',
+  'triangulo', 'trigo', 'triste', 'tristeza', 'trithemius', 'tropas', 'trozos', 'trueno', 'tu', 'turbulenta',
+  'tus', 'tuvo', 'tvs', 'ultim', 'ultima', 'ultimo', 'un', 'una', 'unas', 'unica', 'unico', 'uno', 'unos',
+  'va', 'vaca', 'vacia', 'vacias', 'valiente', 'valle', 'vamos', 'van', 'vano', 'varias', 'varios', 'vas',
+  've', 'veces', 'vecina', 'vecino', 'veia', 'veinte', 'vemos', 'ven', 'venal', 'venas', 'vengo', 'venia',
+  'venian', 'venimos', 'venir', 'ventana', 'ventura', 'veo', 'ver', 'verano', 'verdad', 'verde', 'verdura',
+  'vere', 'verlos', 'verso', 'versos', 'ves', 'vez', 'vida', 'vidas', 'vieja', 'viejo', 'viene', 'vienen',
+  'vienes', 'viento', 'viernes', 'vieron', 'vigenere', 'vino', 'vio', 'vista', 'visten', 'vive', 'viven',
+  'vivia', 'vivir', 'vivo', 'vn', 'volar', 'volver', 'vosotros', 'voy', 'voz', 'vuelta', 'vuelve', 'vuelven',
+  'vuelvo', 'vuestra', 'vuestro', 'y', 'ya', 'yo', 'zorro',
+  // Vigenère
+  'locos', 'amigos', 'manchego', 'estrafalario', 'fantasma', 'desierto'
+];
+
+function cripto_diccionario(mayusculas) {
+  return new Set(mayusculas ? CRIPTO_DICC_BASE.map(w => w.toUpperCase()) : CRIPTO_DICC_BASE);
+}
+
+/* Palabras muy frecuentes del castellano: reciben una bonificación al segmentar, para resolver ambigüedades
+   como "del ser es" frente a "del seres". Se pueden ampliar (deben estar también en CRIPTO_DICC_BASE). */
+const CRIPTO_FRECUENTES = new Set([
+  'de','la','que','el','en','los','del','las','por','con','no','una','su','para','es','al','como','pero',
+  'sus','mis','tus','este','porque','esta','entre','cuando','muy','sin','sobre','hasta','hay','donde','quien','desde',
+  'todo','todos','uno','les','contra','otros','ese','eso','ante','ellos','esto','antes','otro','otra','tanto',
+  'esa','estos','mucho','nada','cual','poco','ella','ser','ven','pues','aunque','sino','le',
+  'ni','si','mas']);
+
+/* Segmentación por programación dinámica. Devuelve [mejorSeparacion] (array de {palabra, valida, inicio, fin}).
+   Puntuación: palabra de L letras = L² (+ bonificación si es muy frecuente); palabra de 1 letra = 0.3;
+   cada letra no reconocida = −3. Así una palabra larga no puede "tragarse" letras sueltas sin penalización. */
+function cripto_separarPalabras(texto, dicc) {
+  const s = texto.toLowerCase(), n = s.length, MAXW = 22, BONUS = 8;
+  const best = new Array(n + 1).fill(-Infinity), prev = new Array(n + 1).fill(-1), ok = new Array(n + 1).fill(false);
+  best[0] = 0;
+  for (let i = 0; i < n; i++) {
+    if (best[i] === -Infinity) continue;
+    const sc = best[i] - 3;                                   // letra no reconocida
+    if (sc > best[i + 1]) { best[i + 1] = sc; prev[i + 1] = i; ok[i + 1] = false; }
+    for (let L = Math.min(MAXW, n - i); L >= 1; L--) {
+      const w = s.substr(i, L);
+      if (!dicc.has(w)) continue;
+      const v = best[i] + (L === 1 ? 0.3 : L * L + (CRIPTO_FRECUENTES.has(w) ? BONUS : 0));
+      if (v > best[i + L]) { best[i + L] = v; prev[i + L] = i; ok[i + L] = true; }
+    }
+  }
+  const res = []; let pos = n;
+  while (pos > 0) {
+    const st = prev[pos];
+    res.unshift({ palabra: s.substring(st, pos), valida: ok[pos], inicio: st, fin: pos });
+    pos = st;
+  }
+  return [res];
+}
+
+var DICT_BASE=cripto_diccionario(false);
+var DICT_EXTRA=new Set();
+function inDict(w){return DICT_BASE.has(w)||DICT_EXTRA.has(w);}
+
+/* ---------- métodos ---------- */
+function atbahF(x){var y; if(x<=17&&x!==4&&x!==13) y=(-x+8*(1-Math.floor(x/9)))%26; else y=(-x+17)%26; return y<0?y+26:y;}
+var M={
+ caesar:{fam:'shift',N:26,title:'Disco de cifrado: César',lock:false,
+  ex:'Nuestras vidas son los ríos que van a dar en la mar',
+  desc:'Gira el anillo interior y mira qué letra cifrada queda debajo de cada letra clara. El desplazamiento <b>d</b> <br>es el número de la letra que queda debajo de la letra <b>a</b>.'},
+ trith:{fam:'shift',N:26,title:'Disco de cifrado: Trithemius (tabula recta)',lock:false,
+  ex:'En el precio, el favor; y la ventura, | venal; el oro, pálido tirano; | el erario, sacrílego y profano; | con togas, la codicia y la locura …',
+  desc:'La primera letra se cifra con <b>d = 0</b>, la segunda con <b>d = 1</b>, la tercera con <b>d = 2</b> …: el anillo interior<br>avanza una posición en cada letra y vuelve a empezar después de la 26.ª.'},
+ aversa:{fam:'shift',N:26,title:'Disco de cifrado: Trithemius (tabula aversa)',lock:false,
+  ex:'Madre, yo al oro me humillo, | Él es mi amante y mi amado, | Pues de puro enamorado | Anda continuo amarillo …',
+  desc:'El anillo interior lleva el alfabeto invertido ZYX … CBA. Como en la tabula recta, la primera letra<br>se cifra con <b>d = 0</b> (fila ZYX … A, a ⇨ Z), la segunda con <b>d = 1</b> (fila YXW … AZ, a ⇨ Y), y así<br>sucesivamente. Equivale a <b>y = (25 − x − posición) mod 26</b>.'},
+ vig:{fam:'shift',N:26,title:'Disco de cifrado: Vigenère',lock:false,
+  ex:'Ya no hay locos, amigos, ya no hay locos. Se murió aquel manchego, aquel estrafalario fantasma del desierto …',
+  desc:'El desplazamiento d de cada letra es el número de la letra de la clave correspondiente <br>(A = 0, B = 1, …); la clave se repite hasta cubrir todo el texto. Vigenère con clave de una sola letra<br>es un cifrado César con desplazamiento igual al código numérico de la clave.'},
+ atbash:{fam:'map',N:26,title:'Cifrado hebreo: ATBASH',lock:true,
+  ex:'La insoportable levedad del ser es una novela de Milan Kundera',
+  desc:'Espejo: la primera letra por la última, la segunda por la penúltima… <b>y = 25 − x</b>. El anillo no gira.<br> Cifrar y descifrar son la misma operación (involutivo).'},
+ albam:{fam:'shift',N:26,title:'Cifrado hebreo: ALBAM (ROT13)',lock:true,fixedD:13,
+  ex:'Desde la última vuelta del camino es una colección de ensayos de Pío Baroja',
+  desc:'Desplazamiento fijo <b>d = 13</b> (César +13): <b>a ⬄ n, b ⬄ o</b> … El anillo queda bloqueado. <br>Cifrar y descifrar son la misma operación (involutivo).'},
+ atbah:{fam:'map',N:26,title:'Cifrado hebreo: ATBAH',lock:true,
+  ex:'Este método se puede expresar mediante una función afín definida a trozos',
+  desc:'Aleph ⬄ Teth, Beth ⬄ Heth … Cifrado involutivo. El anillo no gira. Función por tramos:<br><b>y = (−x + 8·(1 − ⌊x/9⌋)) mod 26</b> si x ∈ [0, 17] – {4, 13};<br> <b>y = (−x + 17) mod 26</b> en el resto.'},
+ albfijo:{fam:'alb',N:30,title:'Disco de Alberti: índice sobre el disco fijo',lock:false,variant:'fijo',
+  ex:'Florecerán los besos sobre las almohadas. Y en torno de los cuerpos elevará la sábana',
+  desc:'La letra índice es una de las del disco fijo (por defecto la <b>a</b>). Se coloca bajo ella una letra del disco<br> interior (<b>clave inicial</b>); cada 3 o 4 palabras se añade un número del 1 al 4, y la letra cifrada de ese<br>número es la nueva clave. Cada bloque es un cifrado César con desplazamiento<br><b>d = posición de la clave − posición del índice</b>.'},
+ albmovil:{fam:'alb',N:30,title:'Disco de Alberti: índice sobre el disco móvil',lock:false,variant:'movil',
+  ex:'Pintada, no vacía: pintada está mi casa del color de las grandes pasiones y desgracias',
+  desc:'La letra índice es una de las del disco móvil. Antes de cada bloque girar el disco hasta colocar el<br> índice bajo la letra clave (disco fijo); la clave se escribe en minúscula y a continuación el bloque<br>cifrado en mayúsculas. Cada bloque es un cifrado César con desplazamiento <br><b>d = posición del índice − posición de la clave</b>.'}
+};
+var mid='caesar', cur=M.caesar, fam='shift', N=26, STEP=360/N;
+var P=STD;              // alfabeto primario (anillos de 26)
+var Q=ALB_IN;           // alfabeto del disco interior de Alberti (30 símbolos)
+var OUT=STD.toLowerCase();   // símbolos del anillo exterior
+var F=[],Finv=[];       // aplicación del cifrado hebreo (x -> y)
+var idxFijo=0;          // posición (0..25) de la letra índice en el disco fijo
+var idxMovil='K';       // letra índice del disco móvil
+var dCont=0, dTarget=0, sel=null, anim=null;
+var locked=false;
+
+function mod(a){return ((a%N)+N)%N;}
+function el(tag,attrs,parent){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;}
+function pol(r,deg){var a=(deg-90)*Math.PI/180;return [C+r*Math.cos(a),C+r*Math.sin(a)];}
+function sector(r1,r2,a1,a2){
+  var p1=pol(r2,a1),p2=pol(r2,a2),p3=pol(r1,a2),p4=pol(r1,a1);
+  return 'M'+p1+' A'+r2+','+r2+' 0 0 1 '+p2+' L'+p3+' A'+r1+','+r1+' 0 0 0 '+p4+' Z';
+}
+function $(id){return document.getElementById(id);}
+function innerSyms(){return fam==='alb'?Q:P;}
+/* Tabula aversa con su alfabeto ZYX…CBA: las letras cifradas se numeran como en el alfabeto claro (A = 0 … Z = 25),
+   de modo que a(0) → Z(25), b(1) → Y(24)… y y = (25 − x − d) mod 26, x = (25 − y − d) mod 26.
+   (Si se escribe otro alfabeto interior, se vuelve a numerar por posición en el anillo.) */
+function avStd(){return mid==='aversa'&&P===REVU;}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+
+/* ---------- construcción del SVG ---------- */
+var svg=$('disc');
+var letOut,numOut,letIn,numIn,sepIn,hlOut,hlIn,hlIdx,marker,cTitle,cLine,cSub,cSub2,cLeg1,cLeg2;
+function build(){
+  while(svg.firstChild)svg.removeChild(svg.firstChild);
+  N=cur.N; STEP=360/N;
+  var big=N===30;
+  el('circle',{cx:C,cy:C,r:R_OUT_O,fill:'var(--outer)',stroke:'var(--outerStroke)','stroke-width':3},svg);
+  el('circle',{cx:C,cy:C,r:R_OUT_I,fill:'#fff',stroke:'var(--outerStroke)','stroke-width':2},svg);
+  el('circle',{cx:C,cy:C,r:R_IN_O,fill:'var(--inner)',stroke:'var(--innerStroke)','stroke-width':3},svg);
+  el('circle',{cx:C,cy:C,r:R_IN_I,fill:'#fff',stroke:'var(--innerStroke)','stroke-width':2},svg);
+  hlOut=el('path',{fill:'var(--hl)',stroke:'none',opacity:0},svg);
+  hlIn=el('path',{fill:'var(--hl)',stroke:'none',opacity:0},svg);
+  hlIdx=el('path',{fill:'var(--accent)',stroke:'none',opacity:0},svg);
+  var i;
+  for(i=0;i<N;i++){
+    var a=pol(R_OUT_I,i*STEP-STEP/2),b=pol(R_OUT_O,i*STEP-STEP/2);
+    el('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:'var(--outerStroke)','stroke-width':1,opacity:.55},svg);
+  }
+  sepIn=[];letOut=[];numOut=[];letIn=[];numIn=[];
+  for(i=0;i<N;i++){sepIn.push(el('line',{stroke:'var(--innerText)','stroke-width':1,opacity:.5},svg));}
+  var fL=big?20:23, fN=big?11.5:13;
+  for(i=0;i<N;i++){
+    var p=pol(R_LET_OUT,i*STEP), q=pol(R_NUM_OUT,i*STEP);
+    var t=el('text',{x:p[0],y:p[1],'text-anchor':'middle','dominant-baseline':'central','font-size':fL,'font-weight':800,'font-style':'italic',fill:'var(--outerText)',cursor:'pointer'},svg);
+    t.dataset.i=i; letOut.push(t);
+    var n=el('text',{x:q[0],y:q[1],'text-anchor':'middle','dominant-baseline':'central','font-size':fN,fill:'var(--outerNum)','font-weight':600,'pointer-events':'none'},svg);
+    n.textContent=i; numOut.push(n);
+  }
+  for(i=0;i<N;i++){
+    var t2=el('text',{'text-anchor':'middle','dominant-baseline':'central','font-size':fL,'font-weight':800,fill:'var(--innerText)',cursor:'pointer'},svg);
+    t2.dataset.j=i; letIn.push(t2);
+    var n2=el('text',{'text-anchor':'middle','dominant-baseline':'central','font-size':fN,fill:'var(--innerNum)','font-weight':600,'pointer-events':'none'},svg);
+    numIn.push(n2);
+  }
+  marker=el('polygon',{points:'0,0',fill:'#e65100',stroke:'#111','stroke-width':1.2},svg);
+  cTitle=el('text',{x:C,y:C-34,'text-anchor':'middle','font-size':40,'font-weight':800,fill:'var(--accent)'},svg);
+  cLine=el('text',{x:C,y:C+6,'text-anchor':'middle','font-size':22,'font-weight':700,fill:'var(--ink)'},svg);
+  cSub=el('text',{x:C,y:C+40,'text-anchor':'middle','font-size':15,fill:'var(--muted)'},svg);
+  cSub2=el('text',{x:C,y:C+62,'text-anchor':'middle','font-size':13,fill:'var(--muted)'},svg);
+  cLeg1=el('text',{x:C,y:C-70,'text-anchor':'middle','font-size':12,fill:'var(--muted)'},svg);
+  cLeg2=el('text',{x:C,y:C+84,'text-anchor':'middle','font-size':12,fill:'var(--muted)'},svg);
+  for(i=0;i<N;i++){letOut[i].textContent=OUT[i];}
+}
+
+/* ---------- dibujo ---------- */
+function idxOuter(){return idxFijo;}
+function idxInnerPos(){var j=Q.indexOf(idxMovil);return j<0?0:j;}
+function draw(){
+  var dR=mod(Math.round(dTarget)), isMap=fam==='map', S=innerSyms(), i, j, AV=avStd();
+  for(j=0;j<N;j++){
+    var ang=isMap?j*STEP:(j-dCont)*STEP;
+    var p=pol(R_LET_IN,ang), q=pol(R_NUM_IN,ang);
+    letIn[j].setAttribute('x',p[0]);letIn[j].setAttribute('y',p[1]);
+    letIn[j].textContent=isMap?STD[F[j]]:S[j];
+    numIn[j].setAttribute('x',q[0]);numIn[j].setAttribute('y',q[1]);
+    numIn[j].textContent=isMap?F[j]:(AV?STD.indexOf(S[j]):j);
+    var s1=pol(R_IN_I,ang-STEP/2), s2=pol(R_IN_O,ang-STEP/2);
+    sepIn[j].setAttribute('x1',s1[0]);sepIn[j].setAttribute('y1',s1[1]);sepIn[j].setAttribute('x2',s2[0]);sepIn[j].setAttribute('y2',s2[1]);
+    letOut[j].setAttribute('fill','var(--outerText)'); letIn[j].setAttribute('fill','var(--innerText)');
+  }
+  if(sel===null){hlOut.setAttribute('opacity',0);hlIn.setAttribute('opacity',0);}
+  else{
+    hlOut.setAttribute('d',sector(R_OUT_I,R_OUT_O,sel*STEP-STEP/2,sel*STEP+STEP/2));hlOut.setAttribute('opacity',1);
+    j=isMap?sel:mod(sel+dR);
+    var aj=isMap?j*STEP:(j-dCont)*STEP;
+    hlIn.setAttribute('d',sector(R_IN_I,R_IN_O,aj-STEP/2,aj+STEP/2));hlIn.setAttribute('opacity',1);
+    letOut[sel].setAttribute('fill','var(--hlText)'); letIn[j].setAttribute('fill','var(--hlText)');
+  }
+  // marca del índice
+  var tri;
+  if(fam==='alb'&&cur.variant==='movil'){
+    var am=(idxInnerPos()-dCont)*STEP, t0=pol(R_IN_I+1,am), t1=pol(R_IN_I-16,am-4), t2=pol(R_IN_I-16,am+4);
+    tri=t0+' '+t1+' '+t2;
+    hlIdx.setAttribute('d',sector(R_IN_I,R_IN_O,am-STEP/2,am+STEP/2));hlIdx.setAttribute('opacity',.28);
+    marker.setAttribute('fill','var(--accent)');
+  }else{
+    var ao=fam==='alb'?idxFijo*STEP:0, k0=pol(R_OUT_O+4,ao), k1=pol(R_OUT_O+18,ao-4), k2=pol(R_OUT_O+18,ao+4);
+    tri=k0+' '+k1+' '+k2;
+    if(fam==='alb'){hlIdx.setAttribute('d',sector(R_OUT_I,R_OUT_O,ao-STEP/2,ao+STEP/2));hlIdx.setAttribute('opacity',.28);}
+    else hlIdx.setAttribute('opacity',0);
+    marker.setAttribute('fill','#e65100');
+  }
+  marker.setAttribute('points',tri);
+  // centro
+  var nn=N;
+  if(fam==='shift'){
+    cLeg1.textContent='exterior: texto claro (fijo)'; cLeg2.textContent='interior: texto cifrado (gira)';
+    cTitle.textContent='d = '+dR; cLine.textContent='a → '+P[dR];
+    if(AV){cSub.textContent='y = (25 − x − d) mod 26'; cSub2.textContent='x = (25 − y − d) mod 26';}
+    else{cSub.textContent='y = (x + d) mod 26'; cSub2.textContent='x = (y − d) mod 26';}
+  }else if(fam==='map'){
+    cLeg1.textContent='exterior: texto claro'; cLeg2.textContent='interior: texto cifrado (fijo)';
+    cTitle.textContent=mid==='atbash'?'ATBASH':'ATBAH'; cLine.textContent='a → '+STD[F[0]];
+    cSub.textContent=mid==='atbash'?'y = 25 − x':'y = f(x) por tramos'; cSub2.textContent='x = f⁻¹(y) = f(y)';
+  }else{
+    cLeg1.textContent='exterior: texto claro (fijo)'; cLeg2.textContent='interior: cifrado (gira)';
+    cTitle.textContent='d = '+dR;
+    if(cur.variant==='fijo'){ var kk=Q[mod(idxFijo+dR)]; cLine.textContent='índice '+OUT[idxFijo]+' · clave '+kk; }
+    else { var pk=mod(idxInnerPos()-dR); cLine.textContent='índice '+idxMovil+' · clave '+OUT[pk]; }
+    cSub.textContent='y = (x + d) mod 30'; cSub2.textContent='x = (y − d) mod 30';
+  }
+  $('bigd').textContent=fam==='map'?'fija':'d = '+dR;
+  var dn=$('dNum'); if(document.activeElement!==dn)dn.value=dR;
+  if(fam==='alb')idxInfo();
+  if(tblActive)tvHighlight();
+}
+function animateTo(target,ms){
+  dTarget=target;
+  if(anim)cancelAnimationFrame(anim);
+  var from=dCont, t0=null, dur=ms==null?380:ms;
+  if(Math.abs(target-from)<1e-6||dur===0){dCont=target;draw();lookup();return;}
+  function f(t){
+    if(t0===null)t0=t; var u=Math.min(1,(t-t0)/dur); u=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
+    dCont=from+(target-from)*u; draw();
+    if(u<1)anim=requestAnimationFrame(f); else{anim=null;dCont=target;draw();lookup();}
+  }
+  anim=requestAnimationFrame(f);
+}
+function setD(v,ms){
+  var cur_=dTarget, half=N/2, delta=mod(v)-mod(cur_); if(delta>half)delta-=N; if(delta<-half)delta+=N;
+  animateTo(cur_+delta,ms);
+}
+
+/* ---------- consulta de una letra ---------- */
+function outIndex(ch){return OUT.indexOf(ch);}
+function INP(v){return '<input type="text" id="oneLetter" maxlength="1" size="2" class="mono" aria-label="Letra" value="'+v+'">';}
+function lookup(){
+  var box=$('lookup'), inp=$('oneLetter'), keep=document.activeElement===inp;
+  if(sel===null){
+    box.innerHTML='Pulsa una letra de cualquiera de los anillos o escríbela: '+INP(''); bindOne();
+    if(keep){var n0=$('oneLetter');n0.focus();}
+    return;
+  }
+  var cl=OUT[sel], h;
+  if(fam==='map'){
+    var y=F[sel], ci=STD[y];
+    h='<div>'+INP(cl)+' <span class="c-clear">'+cl+'</span> = '+sel+' &nbsp;→&nbsp; f('+sel+') = '+y+' &nbsp;→&nbsp; <span class="c-cipher">'+ci+'</span></div>'
+     +'<div><span class="c-cipher">'+ci+'</span> = '+y+' &nbsp;→&nbsp; f⁻¹('+y+') = '+sel+' &nbsp;→&nbsp; <span class="c-clear">'+cl+'</span> &nbsp;<span class="hint">(f⁻¹ = f)</span></div>';
+  }else if(avStd()){
+    var dA=mod(Math.round(dTarget)), xA=sel, ciA=P[mod(xA+dA)], yA=STD.indexOf(ciA), sA=25-xA-dA, tA=25-yA-dA;
+    h='<div>'+INP(cl)+' <span class="c-clear">'+cl+'</span> = '+xA+' &nbsp;→&nbsp; (25 − '+xA+' − '+dA+') mod 26 = '+sA+(sA!==yA?' ≡ '+yA:'')+' &nbsp;→&nbsp; <span class="c-cipher">'+ciA+'</span> = '+yA+'</div>'
+     +'<div><span class="c-cipher">'+ciA+'</span> = '+yA+' &nbsp;→&nbsp; (25 − '+yA+' − '+dA+') mod 26 = '+tA+(tA!==xA?' ≡ '+xA:'')+' &nbsp;→&nbsp; <span class="c-clear">'+cl+'</span></div>';
+  }else{
+    var d=mod(Math.round(dTarget)), x=sel, yy=mod(x+d), S=innerSyms(), ci2=S[yy];
+    h='<div>'+INP(cl)+' <span class="c-clear">'+cl+'</span> = '+x+' &nbsp;→&nbsp; ('+x+' + '+d+') mod '+N+' = '+(x+d)+(x+d>=N?' ≡ '+yy:'')+' &nbsp;→&nbsp; <span class="c-cipher">'+esc(ci2)+'</span> (posición '+yy+')</div>'
+     +'<div><span class="c-cipher">'+esc(ci2)+'</span> = '+yy+' &nbsp;→&nbsp; ('+yy+' − '+d+') mod '+N+' = '+(yy-d)+(yy-d<0?' ≡ '+x:'')+' &nbsp;→&nbsp; <span class="c-clear">'+cl+'</span></div>';
+  }
+  box.innerHTML=h; bindOne();
+  if(keep){var n=$('oneLetter');n.focus();n.select();}
+}
+function bindOne(){
+  var inp=$('oneLetter');
+  inp.addEventListener('input',function(){
+    var c=normSym(inp.value); if(c.length){var k=outIndex(c); if(k>=0){sel=k;draw();lookup();}}
+  });
+}
+function normSym(s){
+  s=String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  return s.replace(fam==='alb'?/[^a-z1-4]/g:/[^a-z]/g,'');
+}
+
+/* ---------- interacción con el disco ---------- */
+svg.addEventListener('click',function(e){
+  var t=e.target;
+  if(t.dataset&&t.dataset.i!==undefined){sel=+t.dataset.i;draw();lookup();}
+  else if(t.dataset&&t.dataset.j!==undefined){var j=+t.dataset.j;sel=fam==='map'?j:mod(j-mod(Math.round(dTarget)));draw();lookup();}
+});
+var drag=null;
+function angleOf(e){var r=svg.getBoundingClientRect();return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))*180/Math.PI;}
+function distOf(e){var r=svg.getBoundingClientRect();var k=r.width/640;return Math.hypot(e.clientX-(r.left+r.width/2),e.clientY-(r.top+r.height/2))/k;}
+svg.addEventListener('pointerdown',function(e){
+  if(locked)return;
+  var d=distOf(e); if(d<R_IN_I-4||d>R_IN_O+6)return;
+  if(anim){cancelAnimationFrame(anim);anim=null;}
+  drag={last:angleOf(e),moved:0}; svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove',function(e){
+  if(!drag)return;
+  var a=angleOf(e), delta=a-drag.last; if(delta>180)delta-=360; if(delta<-180)delta+=360;
+  drag.last=a; drag.moved+=Math.abs(delta);
+  dCont-=delta/STEP; dTarget=dCont; draw();
+});
+function endDrag(){
+  if(!drag)return; var moved=drag.moved; drag=null;
+  if(moved>1){animateTo(Math.round(dCont),180);if(mid==='caesar')resetMsg();}
+}
+svg.addEventListener('pointerup',endDrag);svg.addEventListener('pointercancel',endDrag);
+svg.addEventListener('keydown',function(e){
+  if(locked)return;
+  if(e.key==='ArrowLeft'){userSetD(dTarget+1);e.preventDefault();}
+  if(e.key==='ArrowRight'){userSetD(dTarget-1);e.preventDefault();}
+});
+function userSetD(v){if(locked)return;setD(v);if(mid==='caesar')resetMsg();}
+$('bLeft').onclick=function(){userSetD(dTarget+1);};
+$('bRight').onclick=function(){userSetD(dTarget-1);};
+$('bReset').onclick=function(){userSetD(0);};
+$('bRot13').onclick=function(){userSetD(13);};
+$('dNum').addEventListener('input',function(){
+  var v=parseInt(this.value,10); if(!isNaN(v))userSetD(v);
+});
+$('themeSeg').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b)return;
+  document.body.setAttribute('data-theme',b.dataset.t);
+  [].forEach.call(this.children,function(x){x.classList.toggle('on',x===b);});
+});
+
+/* ---------- alfabetos editables ---------- */
+function prepSym(s,both){
+  s=String(s).normalize('NFC').replace(/Ñ/g,'\u0001').replace(/Ç/g,'\u0002');
+  if(both)s=s.replace(/ñ/g,'\u0003').replace(/ç/g,'\u0004');
+  s=s.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  return s.replace(/\u0001/g,'Ñ').replace(/\u0002/g,'Ç').replace(/\u0003/g,'Ñ').replace(/\u0004/g,'Ç');
+}
+function setAlpha(){
+  var raw=$('alpha').value, err=$('alphaErr');
+  if(fam==='alb'){
+    var v=Array.from(String(raw).replace(/\s/g,'').toUpperCase());
+    var bad=v.filter(function(c){return !/[A-ZÇÑ#&]/.test(c);});
+    var ok=v.length===30 && new Set(v).size===30 && !bad.length;
+    if(!ok){err.textContent=bad.length?'Solo se admiten A–Z, Ç, Ñ, # y & (símbolo no válido: '+bad[0]+').':'Debe tener exactamente 30 símbolos distintos (ahora: '+v.length+' símbolos, '+new Set(v).size+' distintos).';return;}
+    err.textContent=''; Q=v.join(''); if(Q.indexOf(idxMovil)<0)idxMovil=Q[0]; fillIdxSel();
+    alignAlb(); draw(); lookup(); resetMsg(); if(tblActive)renderTable();
+  }else{
+    var v2=prep(raw).toUpperCase();
+    var ok2=v2.length===26 && new Set(v2.split('')).size===26;
+    if(!ok2){err.textContent='Debe tener exactamente 26 letras distintas (ahora: '+v2.length+' letras, '+new Set(v2.split('')).size+' distintas).';return;}
+    err.textContent=''; P=v2; draw(); lookup(); resetMsg(); if(tblActive)renderTable();
+  }
+}
+$('alpha').addEventListener('input',setAlpha);
+$('bAlphaReset').onclick=function(){
+  if(fam==='alb'){$('alpha').value=ALB_IN;}else{$('alpha').value=mid==='aversa'?REVU:STD;}
+  setAlpha();
+};
+$('bAlphaRnd').onclick=function(){
+  var a=ALB_IN.split(''); for(var i=a.length-1;i>0;i--){var k=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[k];a[k]=t;}
+  $('alpha').value=a.join(''); setAlpha();
+};
+/* índice de Alberti */
+function fillIdxSel(){
+  var s=$('idxSel'), h='', i;
+  if(cur.variant==='fijo'){for(i=0;i<26;i++)h+='<option value="'+i+'">'+OUT[i]+' (posición '+i+')</option>'; s.innerHTML=h; s.value=String(idxFijo);}
+  else{for(i=0;i<30;i++)h+='<option value="'+Q[i]+'">'+Q[i]+' (posición '+i+')</option>'; s.innerHTML=h; s.value=idxMovil;}
+}
+function idxInfo(){
+  var t;
+  if(cur.variant==='fijo'){t='clave activa (bajo el índice): '+Q[mod(idxFijo+Math.round(dTarget))];}
+  else{t='el índice está bajo la letra clave: '+OUT[mod(idxInnerPos()-Math.round(dTarget))];}
+  $('idxInfo').textContent=t;
+}
+$('idxSel').addEventListener('change',function(){
+  if(cur.variant==='fijo')idxFijo=+this.value; else idxMovil=this.value;
+  alignAlb(); draw(); lookup(); resetMsg(true);
+});
+function alignAlb(){
+  if(fam!=='alb')return;
+  if(cur.variant==='fijo')setD(mod(Q.indexOf(Q[0])-idxFijo),0);   // clave inicial = primera letra de Q bajo el índice
+  else setD(mod(idxInnerPos()-0),0);                                   // índice bajo la letra a
+}
+
+/* ---------- preparación de texto ---------- */
+function prep(s){return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]/g,'');}
+
+/* ---------- diccionario ---------- */
+function segment(s){
+  /* Mismo algoritmo y diccionario que las herramientas de criptoanálisis; el diccionario incluye además las
+     palabras extra que el usuario escribe en el cuadro «Añadir palabras». */
+  var res=s.length?cripto_separarPalabras(s,{has:inDict})[0]:[], out=[];
+  res.forEach(function(g){var l=out[out.length-1]; if(l&&!l.ok&&!g.valida)l.t+=g.palabra; else out.push({t:g.palabra,ok:g.valida});});
+  return out;
+}
+function renderSeg(plain){
+  var box=$('seg'), info=$('segInfo');
+  if(mode!=='dec'||!$('dictOn').checked||!plain.length){box.innerHTML='';info.textContent='';return;}
+  var segs=segment(plain), letters=0, words=0, total=plain.length;
+  var h=segs.map(function(g){if(g.ok){letters+=g.t.length;words++;return '<span class="ok">'+g.t+'</span>';}return '<span class="no">'+g.t+'</span>';}).join(' ');
+  box.innerHTML=h;
+  info.textContent='Palabras reconocidas: '+words+' · '+Math.round(100*letters/total)+' % de las letras';
+}
+function readExtra(){
+  DICT_EXTRA=new Set(($('dictExtra').value||'').split(/[,;\s]+/).map(prep).filter(Boolean));
+}
+$('dictExtra').addEventListener('input',function(){readExtra();renderOut();});
+$('dictOn').addEventListener('change',function(){renderOut();});
+
+/* ---------- pasos del mensaje ---------- */
+var mode='enc', steps=[], pos=0, auto=null, dTarget0=0, curOut='', msgDirty=false, adaptDirty=false;
+var elKey=$('key');
+function shiftFor(i){
+  if(mid==='caesar')return mod(Math.round(dTarget0));
+  if(mid==='albam')return 13;
+  if(mid==='trith')return i%N;
+  if(mid==='aversa')return i%N;          // tabula aversa: mismo avance, alfabeto interior ZYX…CBA
+  var k=prep(elKey.value); if(!k.length)return null;
+  return k.charCodeAt(i%k.length)-97;
+}
+/* --- Alberti: texto adaptado --- */
+function wordsOf(txt){return String(txt).split(/[\s|]+/).map(prep).filter(function(w){return w.length>0;});}
+function assignKeys(){
+  var words=wordsOf($('msg').value), out='', i=0, r=Math.random;
+  var letters=Q.split('').filter(function(c){return /[A-Z]/.test(c);});
+  if(cur.variant==='fijo'){
+    out=letters[Math.floor(r()*letters.length)];
+    while(i<words.length){
+      var rest=words.length-i, k;
+      if(rest<=4)k=rest; else if(rest===5)k=3; else{k=Math.floor(r()*2)+3; var q=rest-k; if(q===1||q===2)k=rest;}
+      out+=words.slice(i,i+k).join(''); i+=k;
+      if(i<words.length)out+=(Math.floor(r()*4)+1);
+    }
+  }else{
+    var keys='abcdefghijklmnopqrstuvwxyz';
+    while(i<words.length){
+      var k2=Math.floor(r()*2)+3, blk=words.slice(i,i+k2).join('');
+      out+=keys[Math.floor(r()*26)].toUpperCase()+blk; i+=k2;
+    }
+  }
+  return out;
+}
+function refreshAdapted(force){
+  if(fam!=='alb')return;
+  if(force||!adaptDirty){ $('adaptado').value=mode==='enc'?assignKeys():''; adaptDirty=false; }
+}
+$('bRand').onclick=function(){adaptDirty=false;refreshAdapted(true);resetMsg(true);};
+$('adaptado').addEventListener('input',function(){adaptDirty=true;resetMsg(true);});
+
+/* parsers de Alberti: devuelven pasos */
+function albSteps(encMode,adapted,cryptogram){
+  var res=[], err='', keyDisp, i, c;
+  var variant=cur.variant;
+  if(encMode){
+    var t=prepSym(adapted).replace(/\s|\|/g,'');
+    if(!t.length){return {steps:[],err:''};}
+    if(variant==='fijo'){
+      var K=t[0].toUpperCase();
+      if(Q.indexOf(K)<0||!/[A-Z]/.test(K)&&false){return {steps:[],err:'El texto adaptado debe empezar por la clave inicial: una letra del disco interior ('+Q+').'};}
+      var key=K, d=mod(Q.indexOf(key)-idxFijo);
+      res.push({kind:'key',from:'—',key:key,d:d,x:null,y:null,sum:null,to:key,out:key,label:'clave inicial'});
+      for(i=1;i<t.length;i++){
+        c=t[i].toLowerCase(); var x=OUT.indexOf(c); if(x<0)continue;
+        d=mod(Q.indexOf(key)-idxFijo); var y=mod(x+d), to=Q[y], isDigit=/[1-4]/.test(c);
+        res.push({kind:'sym',from:c,key:key,d:d,x:x,y:y,sum:x+d,to:to,out:to,newKey:isDigit?to:null,sep:isDigit});
+        if(isDigit)key=to;
+      }
+    }else{
+      var key2=null, d2=0, started=false;
+      for(i=0;i<t.length;i++){
+        c=t[i];
+        if(/[A-Z]/.test(c)){ // clave (letra del disco fijo)
+          key2=c.toLowerCase(); d2=mod(idxInnerPos()-OUT.indexOf(key2)); started=true;
+          res.push({kind:'key',from:'—',key:key2,d:d2,x:null,y:null,sum:null,to:key2,out:key2,label:'nueva clave'});
+        }else if(/[a-z]/.test(c)){
+          if(!started){return {steps:[],err:'El texto adaptado debe empezar por una clave (letra en MAYÚSCULA).'};}
+          var x2=OUT.indexOf(c), y2=mod(x2+d2);
+          res.push({kind:'sym',from:c,key:key2,d:d2,x:x2,y:y2,sum:x2+d2,to:Q[y2],out:Q[y2]});
+        }
+      }
+    }
+  }else{
+    var u=prepSym(cryptogram,variant==='fijo').replace(/\s|\|/g,'');
+    if(!u.length){return {steps:[],err:''};}
+    if(variant==='fijo'){
+      var Kd=u[0].toUpperCase();
+      if(Q.indexOf(Kd)<0){return {steps:[],err:'El criptograma debe empezar por la clave inicial: una letra del disco interior ('+Q+').'};}
+      var kd=Kd, dd=mod(Q.indexOf(kd)-idxFijo);
+      res.push({kind:'key',from:Kd,key:kd,d:dd,x:null,y:null,sum:null,to:'',out:'',label:'clave inicial'});
+      for(i=1;i<u.length;i++){
+        c=u[i].toUpperCase(); var j=Q.indexOf(c); if(j<0)continue;
+        dd=mod(Q.indexOf(kd)-idxFijo); var xx=mod(j-dd), sym=OUT[xx], dig=/[1-4]/.test(sym);
+        res.push({kind:'sym',from:c,key:kd,d:dd,x:xx,y:j,sum:j-dd,to:sym,out:dig?'':sym,newKey:dig?c:null,sep:dig});
+        if(dig)kd=c;
+      }
+    }else{
+      var kk=null, dm=0, st=false;
+      for(i=0;i<u.length;i++){
+        c=u[i];
+        if(/[a-z]/.test(c)){
+          kk=c; dm=mod(idxInnerPos()-OUT.indexOf(kk)); st=true;
+          res.push({kind:'key',from:c,key:kk,d:dm,x:null,y:null,sum:null,to:'',out:'',label:'clave'});
+        }else{
+          var cu=c.toUpperCase(), jj=Q.indexOf(cu); if(jj<0)continue;
+          if(!st){return {steps:[],err:'El criptograma debe empezar por una clave en minúscula (letra del disco fijo).'};}
+          var xm=mod(jj-dm);
+          res.push({kind:'sym',from:cu,key:kk,d:dm,x:xm,y:jj,sum:jj-dm,to:OUT[xm],out:OUT[xm]});
+        }
+      }
+    }
+  }
+  return {steps:res,err:err};
+}
+function buildSteps(){
+  var err=$('err'); err.textContent='';
+  var raw=$('msg').value, hint=$('prepHint'), i, n;
+  steps=[];
+  if(fam==='alb'){
+    if(mode==='enc'){
+      var r=albSteps(true,$('adaptado').value,null);
+      steps=r.steps; err.textContent=r.err;
+      var nsym=steps.filter(function(s){return s.kind==='sym'&&!s.sep;}).length;
+      hint.textContent='Mayúscula(s)/primera letra = clave; minúsculas = texto claro; 1–4 = separadores'+(cur.variant==='fijo'?' (cada uno genera la nueva clave)':'')+'  ·  '+nsym+' letras de texto';
+    }else{
+      var r2=albSteps(false,null,raw);
+      steps=r2.steps; err.textContent=r2.err;
+      hint.textContent='Criptograma preparado: '+(steps.length?steps.length+' símbolos':'(vacío)')+(cur.variant==='movil'?'  ·  minúsculas = clave, MAYÚSCULAS = cifrado':'  ·  la primera letra es la clave inicial');
+    }
+    return;
+  }
+  var txt=prep(raw);
+  if(mode==='enc'){hint.textContent='Texto preparado: '+(txt.length?txt:'(vacío)')+'  ·  '+txt.length+' letras';}
+  else{hint.textContent='Criptograma preparado: '+(txt.length?txt.toUpperCase():'(vacío)')+'  ·  '+txt.length+' letras';}
+  if(mid==='vig'&&!prep(elKey.value).length){err.textContent='Escribe una clave de letras para Vigenère.';return;}
+  for(i=0;i<txt.length;i++){
+    var c=txt[i], x, y;
+    if(fam==='map'){
+      if(mode==='enc'){x=c.charCodeAt(0)-97;y=F[x];steps.push({i:i,x:x,y:y,from:c,to:STD[y]});}
+      else{y=c.charCodeAt(0)-97;x=Finv[y];steps.push({i:i,x:x,y:y,from:c.toUpperCase(),to:STD[x].toLowerCase()});}
+    }else{
+      var s=shiftFor(i);
+      if(avStd()){   // numeración del alfabeto normal en las letras cifradas
+        if(mode==='enc'){x=c.charCodeAt(0)-97;y=mod(25-x-s);steps.push({i:i,s:s,d:s,x:x,y:y,from:c,to:STD[y],sum:25-x-s});}
+        else{y=c.charCodeAt(0)-97;x=mod(25-y-s);steps.push({i:i,s:s,d:s,x:x,y:y,from:c.toUpperCase(),to:STD[x].toLowerCase(),sum:25-y-s});}
+      }
+      else if(mode==='enc'){x=c.charCodeAt(0)-97;y=mod(x+s);steps.push({i:i,s:s,d:s,x:x,y:y,from:c,to:P[y],sum:x+s});}
+      else{var cu=c.toUpperCase(),j=P.indexOf(cu),x2=mod(j-s);steps.push({i:i,s:s,d:s,x:x2,y:j,from:cu,to:STD[x2].toLowerCase(),sum:j-s});}
+    }
+  }
+}
+function renderTable(){
+  var t=$('tbl'), h='', k, enc=mode==='enc';
+  if(fam==='map'){
+    h+='<tr><th>pos.</th><th>'+(enc?'claro':'cifrado')+'</th><th>'+(enc?'x':'y')+'</th><th>'+(enc?'y = f(x)':'x = f⁻¹(y)')+'</th><th>'+(enc?'cifrado':'claro')+'</th></tr>';
+    for(k=0;k<pos;k++){
+      var s=steps[k];
+      h+='<tr'+(k===pos-1?' class="cur"':'')+'><td>'+k+'</td><td class="'+(enc?'c-clear':'c-cipher')+'">'+s.from+'</td><td>'+(enc?s.x:s.y)+'</td><td>'+(enc?s.y:s.x)+'</td><td class="'+(enc?'c-cipher':'c-clear')+'">'+s.to+'</td></tr>';
+    }
+  }else if(fam==='alb'){
+    h+='<tr><th>pos.</th><th>'+(enc?'claro':'cifrado')+'</th><th>clave</th><th>d</th><th>'+(enc?'x':'y')+'</th><th>'+(enc?'x + d':'y − d')+'</th><th>'+(enc?'y = (x + d) mod 30':'x = (y − d) mod 30')+'</th><th>'+(enc?'cifrado':'claro')+'</th></tr>';
+    for(k=0;k<pos;k++){
+      var a=steps[k], cl=k===pos-1?' class="cur"':'';
+      if(a.kind==='key'){
+        h+='<tr'+cl+'><td>'+k+'</td><td colspan="2" class="c-key">'+a.label+': '+esc(a.key)+'</td><td class="c-key">'+a.d+'</td><td colspan="3">el disco se coloca</td><td class="c-key">'+esc(enc?a.to:'')+'</td></tr>';
+      }else{
+        h+='<tr'+cl+'><td>'+k+'</td><td class="'+(enc?'c-clear':'c-cipher')+'">'+esc(a.from)+'</td><td class="c-key">'+esc(a.key)+'</td><td class="c-key">'+a.d+'</td><td>'+(enc?a.x:a.y)+'</td><td>'+a.sum+'</td><td>'+(enc?a.y:a.x)+'</td><td class="'+(enc?'c-cipher':'c-clear')+'">'+esc(a.to)+(a.sep?' <span class="c-key">→ nueva clave</span>':'')+'</td></tr>';
+      }
+    }
+  }else{
+    var AVt=avStd();
+    h+='<tr><th>pos.</th><th>'+(enc?'claro':'cifrado')+'</th><th>d</th><th>'+(enc?'x':'y')+'</th><th>'+(AVt?(enc?'25 − x − d':'25 − y − d'):(enc?'x + d':'y − d'))+'</th><th>'+(AVt?(enc?'y = (25 − x − d) mod 26':'x = (25 − y − d) mod 26'):(enc?'y = (x + d) mod 26':'x = (y − d) mod 26'))+'</th><th>'+(enc?'cifrado':'claro')+'</th></tr>';
+    for(k=0;k<pos;k++){
+      var b=steps[k], a2=enc?b.x:b.y, b2=enc?b.y:b.x;
+      h+='<tr'+(k===pos-1?' class="cur"':'')+'><td>'+k+'</td><td class="'+(enc?'c-clear':'c-cipher')+'">'+b.from+'</td><td class="c-key">'+b.s+'</td><td>'+a2+'</td><td>'+b.sum+'</td><td>'+b2+'</td><td class="'+(enc?'c-cipher':'c-clear')+'">'+b.to+'</td></tr>';
+    }
+  }
+  t.innerHTML=h;
+  var sc=t.parentNode;
+  if(t.rows.length>1){var rh=0;for(var q=1;q<t.rows.length&&q<=FILAS_VISIBLES;q++)rh=Math.max(rh,t.rows[q].offsetHeight);
+    if(rh)sc.style.setProperty('--tbl15',(t.rows[0].offsetHeight+FILAS_VISIBLES*rh+2)+'px');}
+  sc.scrollTop=sc.scrollHeight;
+  renderOut();
+}
+function currentOut(){
+  var out='', k, enc=mode==='enc';
+  for(k=0;k<pos;k++){var s=steps[k]; out+=(fam==='alb')?s.out:s.to;}
+  return out;
+}
+function renderOut(){
+  var out=currentOut(), enc=mode==='enc';
+  curOut=out;
+  var shown=enc?out.replace(/(.{5})(?=.)/g,'$1 '):out;
+  $('out').innerHTML='<span class="'+(enc?'c-cipher':'c-clear')+'">'+esc(shown)+'</span>'+(pos<steps.length?'<span style="color:#94a3b8"> …</span>':'');
+  renderSeg(enc?'':prep(out));
+}
+function resetMsg(keepAdapted){
+  stopAuto(); dTarget0=mod(Math.round(dTarget)); pos=0;
+  if(fam==='alb'&&!keepAdapted)refreshAdapted(false);
+  buildSteps(); renderTable();
+}
+function doStep(ms){
+  if(pos>=steps.length){stopAuto();return false;}
+  var s=steps[pos]; pos++;
+  if(fam==='alb'){ sel=s.kind==='sym'?s.x:null; setD(s.d,ms==null?420:ms); }
+  else if(fam==='map'){ sel=s.x; }
+  else{ sel=s.x; if(mid!=='caesar'&&mid!=='albam')setD(s.s,ms==null?420:ms); }
+  draw(); lookup(); renderTable();
+  return true;
+}
+function stopAuto(){if(auto){clearInterval(auto);auto=null;}}
+$('bStep').onclick=function(){stopAuto();if(pos===0&&mid==='caesar')dTarget0=mod(Math.round(dTarget));doStep();};
+$('bAll').onclick=function(){
+  stopAuto(); if(pos>=steps.length)resetMsg(true);
+  if(mid==='caesar')dTarget0=mod(Math.round(dTarget));
+  var sp=intervalo();
+  auto=setInterval(function(){if(!doStep(Math.min(420,sp*.7)))stopAuto();},sp);
+};
+/* velocidad: el cursor a la derecha es más rápido (intervalo menor); en rojo por encima del 50 % */
+function intervalo(){var s=$('speed');return (+s.min)+(+s.max)-(+s.value);}
+function colorVel(){var s=$('speed');s.classList.toggle('fast',(s.value-s.min)/(s.max-s.min)>0.5);}
+$('speed').addEventListener('input',colorVel); colorVel();
+$('bMsgReset').onclick=function(){resetMsg(true);};
+$('msg').addEventListener('input',function(){msgDirty=true;adaptDirty=false;resetMsg();});
+elKey.addEventListener('input',function(){resetMsg(true);});
+$('dirSeg').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b)return; mode=b.dataset.m;
+  [].forEach.call(this.children,function(x){x.classList.toggle('on',x===b);});
+  $('albWrap').style.display=(fam==='alb'&&mode==='enc')?'':'none';
+  $('bSwap').style.display=(mode==='enc')?'':'none';
+  if(fam==='alb'){adaptDirty=false;refreshAdapted(true);}
+  resetMsg(true);
+});
+$('bSwap').onclick=function(){
+  stopAuto();
+  // calcula el resultado completo y lo pasa a la entrada
+  var full=''; steps.forEach(function(s){full+=(fam==='alb')?s.out:s.to;});
+  if(mode!=='enc'||!full)return;
+  msgDirty=true; $('bSwap').style.display='none';
+  mode='dec'; [].forEach.call($('dirSeg').children,function(x){x.classList.toggle('on',x.dataset.m==='dec');});
+  $('msg').value=full.replace(/(.{5})(?=.)/g,'$1 ');
+  $('albWrap').style.display='none';
+  resetMsg(true);
+};
+
+/* ---------- vista de tablas ---------- */
+var tblActive=false;
+var FILAS_VISIBLES=15;   // filas de resultados visibles en la tabla de pasos
+function tvHighlight(){renderTable2();}
+function tvCell(content,cls,extra){return '<td'+(cls?' class="'+cls+'"':'')+(extra||'')+'>'+esc(content)+'</td>';}
+var renderTable2=function(){};
+function renderTableView(){
+  var box=$('tblView'), dR=mod(Math.round(dTarget)), S=innerSyms(), i, r, h='', fs=N===30?'10.5px':'12px';
+  var cap='';
+  var outS=OUT.split('');
+  var colw=(100-9)/N;
+  h+='<table class="tv" style="font-size:'+fs+'"><colgroup><col style="width:9%">'+outS.map(function(){return '<col style="width:'+colw+'%">';}).join('')+'</colgroup>';
+  if(fam==='map'){
+    h+='<tr class="num"><th class="lab">x</th>'+outS.map(function(_,x){return '<td>'+x+'</td>';}).join('')+'</tr>';
+    h+='<tr><th class="lab clr">claro</th>'+outS.map(function(c,x){return '<th class="clr'+(x===sel?' cellhl':'')+'">'+c+'</th>';}).join('')+'</tr>';
+    h+='<tr><th class="lab">cifrado</th>'+outS.map(function(c,x){return '<td class="c'+(x===sel?' cellhl':'')+'">'+STD[F[x]]+'</td>';}).join('')+'</tr>';
+    h+='<tr class="num"><th class="lab">y</th>'+outS.map(function(_,x){return '<td>'+F[x]+'</td>';}).join('')+'</tr></table>';
+    cap=mid==='atbash'?'ATBASH: y = 25 − x. Cada letra se cambia por su simétrica; la tabla es su propia inversa.':'ATBAH: tabla fija obtenida de la función por tramos; también es involutiva (f⁻¹ = f).';
+  }else{
+    // franja del alfabeto actual
+    h+='<tr class="num"><th class="lab">x</th>'+outS.map(function(_,x){return '<td>'+x+'</td>';}).join('')+'</tr>';
+    h+='<tr><th class="lab clr">claro</th>'+outS.map(function(c,x){return '<th class="clr'+(x===sel?' cellhl':'')+'">'+c+'</th>';}).join('')+'</tr>';
+    h+='<tr><th class="lab">cifrado</th>'+outS.map(function(c,x){return '<td class="c'+(x===sel?' cellhl':'')+'">'+esc(S[mod(x+dR)])+'</td>';}).join('')+'</tr>';
+    h+='<tr class="num"><th class="lab">y</th>'+outS.map(function(_,x){return '<td>'+(avStd()?STD.indexOf(S[mod(x+dR)]):mod(x+dR))+'</td>';}).join('')+'</tr>';
+    h+='<tr><td colspan="'+(N+1)+'" style="border:0;height:6px"></td></tr>';
+    // cuadrado de alfabetos
+    {
+      h+='<tr><th class="lab">d \\ x</th>'+outS.map(function(c){return '<th class="clr">'+c+'</th>';}).join('')+'</tr>';
+      for(r=0;r<N;r++){
+        var lab;
+        if(fam==='alb'){lab=(cur.variant==='fijo')?Q[mod(idxFijo+r)]:OUT[mod(idxInnerPos()-r)];}
+        else lab=S[r];
+        h+='<tr class="gr" data-d="'+r+'"><th class="'+(r===dR?'rowhl':'')+'" title="d = '+r+'">'+esc(lab)+'</th>';
+        for(i=0;i<N;i++){h+='<td class="c'+(r===dR?' rowhl':'')+((sel!==null&&sel===i&&r===dR)?' cellhl':'')+'">'+esc(S[mod(i+r)])+'</td>';}
+        h+='</tr>';
+      }
+      if(fam==='alb')cap=(cur.variant==='fijo'?'Cada fila es el alfabeto de cifrado para una clave (letra de la izquierda = la que queda bajo el índice).':'Cada fila es el alfabeto de cifrado para una letra clave del disco fijo (izquierda), con el índice del disco móvil bajo ella.')+' Haz clic en una fila para llevar el disco a esa posición.';
+      else if(mid==='aversa')cap='Tabula aversa de Trithemius: alfabeto de cifrado invertido (ZYX…CBA). La fila d se usa en la letra que ocupa la posición d (0, 1, 2, …) y empieza por la letra que queda bajo la a. Haz clic en una fila para llevar el disco a esa posición.';
+      else cap='Tabula recta: la fila d es el César de desplazamiento d (primera letra = la que queda bajo la a). Haz clic en una fila para llevar el disco a esa posición.';
+    }
+    h+='</table>';
+  }
+  box.innerHTML=h+'<div class="tvcap">'+cap+'</div>';
+}
+renderTable2=function(){if(tblActive)renderTableView();};
+function renderTableViewSafe(){renderTableView();}
+$('tblView').addEventListener('click',function(e){
+  var tr=e.target.closest('tr.gr'); if(!tr||locked)return;
+  userSetD(+tr.dataset.d);
+});
+$('viewSeg').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b)return;
+  tblActive=b.dataset.v==='table';
+  [].forEach.call(this.children,function(x){x.classList.toggle('on',x===b);});
+  svg.style.display=tblActive?'none':''; $('tblView').hidden=!tblActive;
+  if(tblActive)renderTableView();
+});
+
+/* ---------- impresión de los discos ---------- */
+function f1(v){return (Math.round(v*1000)/1000).toString();}
+function ppt(cx,cy,r,deg){var a=deg*Math.PI/180;return [cx+r*Math.sin(a),cy-r*Math.cos(a)];}
+function pSeps(cx,cy,r1,r2,stroke,w,op){
+  var o='',k; for(k=0;k<N;k++){var th=k*STEP+STEP/2,a=ppt(cx,cy,r1,th),b=ppt(cx,cy,r2,th);
+    o+='<line x1="'+f1(a[0])+'" y1="'+f1(a[1])+'" x2="'+f1(b[0])+'" y2="'+f1(b[1])+'" stroke="'+stroke+'" stroke-width="'+w+'" opacity="'+op+'"/>';}
+  return o;
+}
+function pRing(cx,cy,r_let,r_num,letters,nums,letStyle,numStyle){
+  var o='',k; for(k=0;k<N;k++){
+    var th=k*STEP, p=ppt(cx,cy,r_let,th), q=ppt(cx,cy,r_num,th);
+    if(letters)o+='<text x="'+f1(p[0])+'" y="'+f1(p[1])+'" transform="rotate('+f1(th)+' '+f1(p[0])+' '+f1(p[1])+')" text-anchor="middle" dominant-baseline="central" '+letStyle+'>'+esc(letters[k])+'</text>';
+    o+='<text x="'+f1(q[0])+'" y="'+f1(q[1])+'" transform="rotate('+f1(th)+' '+f1(q[0])+' '+f1(q[1])+')" text-anchor="middle" dominant-baseline="central" '+numStyle+'>'+nums[k]+'</text>';
+  }
+  return o;
+}
+function pCross(cx,cy){return '<g stroke="#000" stroke-width="0.3" fill="none"><circle cx="'+cx+'" cy="'+cy+'" r="1.9"/><line x1="'+(cx-5)+'" y1="'+cy+'" x2="'+(cx+5)+'" y2="'+cy+'"/><line x1="'+cx+'" y1="'+(cy-5)+'" x2="'+cx+'" y2="'+(cy+5)+'"/></g>';}
+function pText(x,y,lines,size,lh){
+  return lines.map(function(l,i){return '<text x="'+x+'" y="'+f1(y+i*lh)+'" font-size="'+size+'" font-weight="'+(l[1]||400)+'" fill="#000">'+esc(l[0])+'</text>';}).join('');
+}
+function pPage(content){return '<section class="pg"><svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" font-family="Inter, Segoe UI, Arial, sans-serif">'+content+'</svg></section>';}
+var R_BASE=92,R_RING_IN=64,R_INNER=62.2,R_INNER_IN=38;
+function innerLettersFor(){
+  var a=[],k; for(k=0;k<N;k++)a.push(fam==='map'?STD[F[k]]:innerSyms()[k]); return a;
+}
+function innerNumsFor(){var a=[],k; for(k=0;k<N;k++)a.push(fam==='map'?F[k]:(avStd()?STD.indexOf(innerSyms()[k]):k)); return a;}
+function pBase(cx,cy){
+  var big=N===30, s='', k, nums=[];
+  for(k=0;k<N;k++)nums.push(k);
+  s+='<circle cx="'+cx+'" cy="'+cy+'" r="'+R_BASE+'" fill="var(--outer)" stroke="#000" stroke-width="0.55"/>';
+  s+='<circle cx="'+cx+'" cy="'+cy+'" r="'+R_RING_IN+'" fill="#fff" stroke="#000" stroke-width="0.35"/>';
+  s+=pSeps(cx,cy,R_RING_IN,R_BASE,'#000',0.2,0.8);
+  s+=pRing(cx,cy,82.8,70.6,OUT.split(''),nums,'font-size="'+(big?8.2:9.2)+'" font-weight="800" font-style="italic" fill="var(--outerText)"','font-size="'+(big?3.3:3.7)+'" font-weight="600" fill="var(--outerNum)"');
+  var ao=(fam==='alb'&&cur.variant==='fijo')?idxFijo*STEP:0, t=ppt(cx,cy,R_BASE+0.2,ao);
+  if(!(fam==='alb'&&cur.variant==='movil')){
+    s+='<polygon points="'+f1(t[0])+','+f1(t[1]+0.3)+' '+f1(t[0]-2.6)+','+f1(t[1]-4.6)+' '+f1(t[0]+2.6)+','+f1(t[1]-4.6)+'" fill="#000"/>';
+    s+='<text x="'+f1(t[0])+'" y="'+f1(t[1]-6.3)+'" text-anchor="middle" font-size="2.6" fill="#000">'+(fam==='alb'?'índice '+OUT[idxFijo]:'a (0)')+'</text>';
+  }
+  s+=pCross(cx,cy);
+  s+='<text x="'+cx+'" y="'+(cy+20)+'" text-anchor="middle" font-size="3" fill="#555">(aquí va el disco pequeño)</text>';
+  return s;
+}
+function pInner(cx,cy,blank){
+  var big=N===30, s='', nums=innerNumsFor();
+  s+='<circle cx="'+cx+'" cy="'+cy+'" r="'+R_INNER+'" fill="'+(blank?'#f1f1f1':'var(--inner)')+'" stroke="#000" stroke-width="0.55"/>';
+  s+='<circle cx="'+cx+'" cy="'+cy+'" r="'+R_INNER_IN+'" fill="#fff" stroke="#000" stroke-width="0.35"/>';
+  s+=pSeps(cx,cy,R_INNER_IN,R_INNER,blank?'#000':'var(--innerText)',0.2,0.9);
+  if(blank){
+    var z=[],k; for(k=0;k<N;k++)z.push(k);
+    s+=pRing(cx,cy,53.2,43.2,null,z,'','font-size="'+(big?3.3:3.6)+'" font-weight="600" fill="#000"');
+  }else{
+    s+=pRing(cx,cy,53.2,43.2,innerLettersFor(),nums,'font-size="'+(big?8:8.8)+'" font-weight="800" fill="var(--innerText)"','font-size="'+(big?3.3:3.6)+'" font-weight="600" fill="var(--innerNum)"');
+  }
+  if(fam==='alb'&&cur.variant==='movil'&&!blank){
+    var j=idxInnerPos(), a0=ppt(cx,cy,R_INNER_IN+0.5,j*STEP), a1=ppt(cx,cy,R_INNER_IN-6,j*STEP-5), a2=ppt(cx,cy,R_INNER_IN-6,j*STEP+5);
+    s+='<polygon points="'+f1(a0[0])+','+f1(a0[1])+' '+f1(a1[0])+','+f1(a1[1])+' '+f1(a2[0])+','+f1(a2[1])+'" fill="#000"/>';
+  }
+  s+=pCross(cx,cy);
+  s+='<text x="'+cx+'" y="'+(cy-9)+'" text-anchor="middle" font-size="3.1" font-weight="700" fill="#000">'+(blank?'DISCO EN BLANCO':'DISCO CIFRADO')+'</text>';
+  if(!blank){
+    s+='<text x="'+cx+'" y="'+(cy+11)+'" text-anchor="middle" font-size="2.7" fill="#000">'+(fam==='map'?'no gira':'gira ↺ para sumar d')+'</text>';
+    if(fam!=='map')s+='<text x="'+cx+'" y="'+(cy+15)+'" text-anchor="middle" font-size="2.7" fill="#000">gira ↻ para restar d</text>';
+  }else{
+    s+='<text x="'+cx+'" y="'+(cy+11)+'" text-anchor="middle" font-size="2.7" fill="#000">escribe un símbolo por casilla</text>';
+    s+='<text x="'+cx+'" y="'+(cy+15)+'" text-anchor="middle" font-size="2.7" fill="#000">(empieza en la casilla 0)</text>';
+  }
+  return s;
+}
+function exampleLines(){
+  // ejemplos calculados con el estado actual de los alfabetos
+  var enc=function(w,d){return w.split('').map(function(c){return innerSyms()[mod(c.charCodeAt(0)-97+d)];}).join('');};
+  if(fam==='shift'){
+    if(mid==='albam')return [['ALBAM: d = 13 (ROT13). «hola» → '+enc('hola',13)+'. Cifrar y descifrar son lo mismo.',0]];
+    return [['Ejemplo: d = 3 →  «hola» → '+enc('hola',3)+'   (h·'+innerSyms()[mod(7+3)]+'  o·'+innerSyms()[mod(14+3)]+'  l·'+innerSyms()[mod(11+3)]+'  a·'+innerSyms()[3]+')',0],
+      ['Trithemius: d = 0, 1, 2, … → «caminante» → '+'caminante'.split('').map(function(c,i){return P[mod(c.charCodeAt(0)-97+i)];}).join(''),0]];
+  }
+  if(fam==='map'){
+    var w='hola'; return [['«'+w+'» → '+w.split('').map(function(c){return STD[F[c.charCodeAt(0)-97]];}).join('')+'   (cifrar = descifrar)',0]];
+  }
+  // Alberti
+  var key=Q[0], d=mod(0-idxFijo), s='';
+  if(cur.variant==='fijo'){
+    var sh=function(ch,dd){return Q[mod(OUT.indexOf(ch)+dd)];};
+    var K=Q[5], d5=mod(5-idxFijo), blk='noentre3'.split('').map(function(c){return sh(c,d5);}).join('');
+    return [['Ejemplo (índice '+OUT[idxFijo]+', clave inicial '+K+'): «noentre» + separador 3 → '+K+blk,0],
+            ['La última letra ('+blk[blk.length-1]+') es la nueva clave: se coloca bajo el índice para el bloque siguiente.',0]];
+  }
+  var dm=mod(idxInnerPos()-OUT.indexOf('a'));
+  var cb='noentre'.split('').map(function(c){return Q[mod(OUT.indexOf(c)+dm)];}).join('');
+  return [['Ejemplo (índice '+idxMovil+' bajo la clave a): «noentre» → a'+cb,0]];
+}
+function buildPrint(){
+  var th=cur.title, ex=exampleLines(), blank=$('prBlank').checked;
+  var p1='<text x="105" y="8" text-anchor="middle" font-size="5" font-weight="800">'+esc(th)+'</text>';
+  p1+=pBase(105,113)+'<text x="12" y="24" font-size="2.8" fill="#000">✂ recortar por el borde</text>';
+  var y0=211;
+  p1+='<rect x="10" y="'+y0+'" width="190" height="78" rx="3" fill="none" stroke="#000" stroke-width="0.35"/>';
+  var how=[['CÓMO MONTARLO',800],
+    ['1.  Recorta este disco grande y el disco pequeño de la página siguiente por su borde exterior.'],
+    ['2.  Haz un agujero en el centro de cada disco, en el círculo de la cruz ✛ (unos 3 mm).'],
+    ['3.  Pon el disco pequeño encima del grande y únelos por el centro con un encuadernador de latón.'],
+    ['4.  Gira el disco pequeño: cada símbolo claro (anillo exterior) tiene su cifrado justo hacia el centro.'],
+    [''],['CÓMO USARLO',800]];
+  var use;
+  if(fam==='shift')use=[(avStd()?['•  Alfabeto interior ZYX…CBA, numerado como el claro (Z = 25 … A = 0). Letra de la posición d:   y = (25 − x − d) mod 26      x = (25 − y − d) mod 26']:
+    ['•  d es el número de la letra del anillo interior que queda bajo la a.   y = (x + d) mod 26      x = (y − d) mod 26']),['•  César: d fijo.   Trithemius: d = 0, 1, 2, …   Vigenère: d = número de la letra de la clave.']];
+  else if(fam==='map')use=[['•  Coloca el disco pequeño con su casilla 0 bajo la a. No se gira: el cifrado es fijo.'],['•  '+(mid==='atbash'?'ATBASH: y = 25 − x.':'ATBAH: tabla por tramos.')+'  Cifrar y descifrar son la misma operación (f⁻¹ = f).']];
+  else use=[['•  El anillo tiene 30 símbolos: a–z y 1–4 fuera; las 26 letras y Ç Ñ # & dentro. y = (x + d) mod 30.'],
+            [cur.variant==='fijo'?'•  Índice en el disco fijo ('+OUT[idxFijo]+'): coloca la clave bajo el índice; cada número 1–4 cifrado da la nueva clave.':'•  Índice en el disco móvil ('+idxMovil+'): coloca el índice bajo la letra clave del disco fijo antes de cada bloque.']];
+  how=how.concat(use,ex);
+  p1+=pText(15,y0+7,how,3.3,5.9);
+  var p2='<text x="105" y="10" text-anchor="middle" font-size="5" font-weight="800">Disco pequeño (anillo interior'+(fam==='map'?'':' giratorio')+')</text>';
+  p2+=pInner(105,100,false)+'<text x="35" y="40" font-size="2.8" fill="#000">✂ recortar por el borde</text>';
+  p2+='<rect x="10" y="176" width="190" height="104" rx="3" fill="none" stroke="#000" stroke-width="0.35"/>';
+  var tips=[['PRUEBA TU DISCO',800]].concat(ex).concat([[''],['CONSEJOS',800],
+    ['•  Los números pequeños son las posiciones (0–'+(N-1)+'): te ayudan a comprobar las sumas módulo '+N+'.'],
+    ['•  Para descifrar, busca la letra cifrada en el anillo interior y lee el símbolo claro que tiene encima.'],
+    ['•  Si el encuadernador queda flojo, pega un trozo de cartulina por detrás del disco grande.']]);
+  p2+=pText(15,185,tips,3.3,7.4);
+  var html=pPage(p1)+pPage(p2);
+  if(blank){
+    var p3='<text x="105" y="10" text-anchor="middle" font-size="5" font-weight="800">Disco pequeño en blanco (alfabeto de cifrado propio)</text>';
+    p3+=pInner(105,100,true)+'<text x="35" y="40" font-size="2.8" fill="#000">✂ recortar por el borde</text>';
+    p3+='<rect x="10" y="176" width="190" height="104" rx="3" fill="none" stroke="#000" stroke-width="0.35"/>';
+    p3+=pText(15,185,[['CÓMO RELLENARLO',800],['1.  Elige un alfabeto de cifrado: '+N+' símbolos en un orden cualquiera, sin repetir ninguno.'],
+      ['2.  Escribe un símbolo en cada casilla, empezando por la 0 y siguiendo el sentido de las agujas del reloj.'],
+      ['3.  Los números impresos pasan a ser las posiciones en tu alfabeto.'],[''],
+      ['•  Mi alfabeto:  ______________________________________________'],
+      ['•  Consejo: usa un lápiz suave para poder borrar y probar otros alfabetos.']],3.3,7.4);
+    html+=pPage(p3);
+  }
+  $('printArea').innerHTML=html;
+}
+$('bPrint').onclick=function(){window.print();};
+window.addEventListener('beforeprint',buildPrint);
+
+/* ---------- cambio de método ---------- */
+function computeMaps(){
+  F=[];Finv=[];var x;
+  for(x=0;x<26;x++){F[x]=mid==='atbash'?25-x:atbahF(x);}
+  for(x=0;x<26;x++)Finv[F[x]]=x;
+}
+function setMethod(id,opts){
+  opts=opts||{};
+  stopAuto();
+  var prevN=N, prevFam=fam;
+  mid=id; cur=M[id]; fam=cur.fam; N=cur.N; STEP=360/N;
+  if(prevN!==N){dCont=dTarget=0;}
+  OUT=fam==='alb'?ALB_OUT:STD.toLowerCase();
+  locked=!!cur.lock; if(fam==='map')computeMaps();
+  if(id==='aversa'){ if(P===STD)P=REVU; }        // tabula aversa: alfabeto interior ZYX…CBA
+  else if(P===REVU)P=STD;                        // el resto de cifrados vuelven a A…Z
+  $('method').value=id;
+  build();
+  sel=null;
+  // controles
+  $('title').textContent=cur.title; $('desc').innerHTML=cur.desc; document.title=cur.title+' · Belar Corte & Claude';
+  $('keyWrap').style.display=id==='vig'?'':'none';
+  var isAlb=fam==='alb', isMap=fam==='map';
+  $('alphaRow').style.display=isMap||id==='albam'?'none':'';
+  $('alphaLbl').textContent=isAlb?'Alfabeto interior (30)':'Alfabeto interior (26)';
+  $('alpha').size=30;
+  $('alpha').value=isAlb?Q:P;
+  $('bAlphaReset').textContent=isAlb?'Restaurar':(id==='aversa'?'ZYX…A':'ABC…Z');
+  $('bAlphaRnd').style.display=isAlb?'':'none';
+  $('alphaErr').textContent='';
+  $('idxRow').style.display=isAlb?'':'none';
+  if(isAlb){ $('idxLbl').textContent=cur.variant==='fijo'?'Letra índice (disco fijo)':'Letra índice (disco móvil)'; fillIdxSel(); }
+  $('alphaHint').textContent=isAlb?'Por defecto ACEGIKÇMOQ#TVXZ&YWUSRPNLÑJHFDB. Admite otro orden de los 30 símbolos (A–Z, Ç, Ñ, # y &).':
+    (isMap||id==='albam'?'':(id==='aversa'?'Por defecto Z–A (alfabeto invertido de la tabula aversa); admite otro orden de 26 letras.':'Por defecto A–Z; admite otro orden de 26 letras (p. ej. RSNEHMBAZPGUDLTOVYCIJQFWKX).'));
+  ['bLeft','bRight','bReset','bRot13','dNum'].forEach(function(b){$(b).disabled=locked;});
+  $('bRot13').style.display=isAlb?'none':'';
+  $('dNum').max=N-1;
+  $('dragHint').textContent=locked?'En este cifrado el anillo interior no gira: la correspondencia es fija. Pulsa una letra para ver su pareja.':'Arrastra el anillo interior con el ratón o el dedo, o usa las flechas ← → del teclado.';
+  $('foot').textContent=isAlb?'En el criptograma: mayúsculas = disco interior; minúsculas = disco exterior (en el móvil, las claves).':
+     (isMap||id==='albam'?'ATBASH, ALBAM y ATBAH son involutivos: cifrar y descifrar son la misma operación.':
+     'Un cifrado de Vigenère con clave de una sola letra es un César. Trithemius es un Vigenère cuya clave es el propio alfabeto: d = 0, 1, 2, …');
+  // posición inicial del disco
+  if(isMap){dCont=dTarget=0;}
+  else if(id==='albam'){dCont=dTarget=13;}
+  else if(isAlb){alignAlb();dCont=dTarget;}
+  else if(opts.d!==undefined){dCont=dTarget=opts.d;}
+  else if(id!=='caesar'&&id!=='vig'){ /* conserva d */ }
+  // mensaje por defecto
+  if(!msgDirty||opts.forceExample){ $('msg').value=cur.ex; msgDirty=false; }
+  $('albWrap').style.display=(isAlb&&mode==='enc')?'':'none';
+  adaptDirty=false;
+  if(isAlb)refreshAdapted(true);
+  $('bSwap').style.display=(mode==='enc')?'':'none';
+  draw(); lookup(); resetMsg(true);
+  if(tblActive)renderTableView();
+  fit();
+}
+$('method').addEventListener('change',function(){
+  mode='enc'; [].forEach.call($('dirSeg').children,function(x){x.classList.toggle('on',x.dataset.m==='enc');});
+  setMethod(this.value,{forceExample:true});
+});
+
+/* ---------- demostración automática ----------
+   Secuencia: diapositivas 23, 24 y 25 de la sesión 2 (tabla de Vigenère, cifrado y descifrado
+   con la tabla) y, a continuación, descifrado del criptograma con el disco, letra a letra.
+   Para cambiar el ejemplo basta con editar DEMO. */
+var DEMO={
+  key:'HERNANDEZ',      // clave del descifrado con el disco
+  tabKey:'MANRIQUE',    // clave de las dos operaciones con la tabla (cifrar encText, descifrar decText)
+  tri:{text:'Caminante', crypto:'CBOLR FTAMW YSMLQ PCZFH'},   // demo Trithemius: texto de las pantallas y criptograma del disco
+  encText:'Nuestras vidas',
+  decText:'EOACWILMAS',
+  crypto:'WEINL NOMAL VKNDF DRFYS CHCUR TDYZZ IOCDV ZSECV BRUXZ KQZFO WRWXT MJZAA RW'
+};
+/* Llamada desde otra herramienta (p. ej. el criptoanálisis de Vigenère):
+   ...html#demo=disco&clave=HERNANDEZ&cripto=WEINL...
+   reproduce solo el descifrado con el disco, con esa clave y ese criptograma.
+   Con &ver=60 se muestran paso a paso las 60 primeras letras y el resto se descifra de golpe. */
+var HP={}; location.hash.replace(/^#/,'').split('&').forEach(function(kv){var p=kv.split('=');if(p[0])HP[p[0]]=decodeURIComponent(p[1]||'');});
+var SOLO_DISCO=HP.demo==='disco';
+if(SOLO_DISCO){
+  if(prep(HP.clave||'').length)DEMO.key=prep(HP.clave).toUpperCase();
+  if(prep(HP.cripto||'').length)DEMO.crypto=prep(HP.cripto).toUpperCase().replace(/(.{5})(?=.)/g,'$1 ');
+}
+var dm={on:false,playing:false,i:0,sec:-1,timer:null,beats:[],starts:[]};
+var PERF={tri:false,crypto:DEMO.crypto};   // demostración en curso: Vigenère o Trithemius
+function mod26(a){return ((a%26)+26)%26;}   // las tablas de la demostración son siempre de 26
+var stage=$('dmStage'), bar=$('dmBar'), dmL=$('dmLeft'), dmR=$('dmRight');
+function factor(){return Math.pow(2,(+$('dmSpeed').value)/10);}
+function caption(h){$('dmCap').innerHTML=h;}
+function sp(cls,t){return '<b class="'+cls+'">'+t+'</b>';}
+
+/* tabla de Vigenère */
+var tab=null,cells=[],chs=[],rhs=[],rns=[];
+function buildTab(){
+  var h='<h2 class="dm-title" id="dmTitle"></h2><div id="dmTabWrap"><table class="dm-tab"><tr><th class="k"></th><th class="k"></th>',r,c;
+  for(c=0;c<26;c++)h+='<th class="ch">'+STD[c].toLowerCase()+'</th>';
+  h+='</tr>';
+  for(r=0;r<26;r++){
+    h+='<tr><th class="rh">'+STD[r]+'</th><td class="rn">'+r+'</td>';
+    for(c=0;c<26;c++)h+='<td class="c">'+STD[(r+c)%26]+'</td>';
+    h+='</tr>';
+  }
+  dmL.innerHTML=h+'</table></div>';
+  tab=dmL.querySelector('table');
+  for(c=0;c<26;c++)chs.push(tab.rows[0].cells[c+2]);
+  for(r=0;r<26;r++){
+    var tr=tab.rows[r+1]; rhs.push(tr.cells[0]); rns.push(tr.cells[1]); cells.push([]);
+    for(c=0;c<26;c++)cells[r].push(tr.cells[c+2]);
+  }
+}
+function fitTab(){
+  if(!tab||!stage.classList.contains('on'))return;
+  var u=tab.parentNode.clientWidth/28-1;
+  tab.style.setProperty('--u',u+'px'); tab.style.fontSize=(u*0.62)+'px';
+}
+function clearTab(){
+  for(var r=0;r<26;r++){rhs[r].className='rh';rns[r].className='rn';chs[r].className='ch';for(var c=0;c<26;c++)cells[r][c].className='c';}
+  tab.classList.remove('focus');
+}
+function markRow(r,strong){
+  for(var c=0;c<26;c++)cells[r][c].classList.add(strong?'hr2':'hr');
+  rhs[r].classList.add('on'); rns[r].classList.add('on'); tab.classList.add('focus');
+}
+function markCross(r,c){
+  for(var i=0;i<26;i++){cells[r][i].classList.add('hr');cells[i][c].classList.add('hc');}
+  cells[r][c].classList.add('hx'); rhs[r].classList.add('on'); chs[c].classList.add('on'); tab.classList.add('focus');
+}
+
+/* diapositiva 23: la tabla como 26 cifrados César */
+var S1=[0,1,2,13,25];
+function tablaScene(tri){return {total:7,
+  dur:function(n){return n===0?4200:(n===6?5500:2000);},
+  render:function(n){
+    $('dmTitle').textContent=tri?'Tabula recta de Trithemius (1508)':'Cifra de Vigenère (1586)';
+    clearTab();
+    var h='<p>La tabla reúne 26 alfabetos cifrados. La fila superior, en minúsculas, es el alfabeto claro; '+(tri?'el número de cada fila es la posición de la letra en el texto.':'la columna de la izquierda, la letra de la clave.')+'</p><ul class="dm-list">';
+    for(var k=0;k<Math.min(n,5);k++){
+      var r=S1[k]; markRow(r,k===n-1);
+      h+='<li'+(k===n-1?' class="cur"':'')+'>'+(tri?'Posición '+sp('c-key',r)+' → fila ':'Fila ')+sp('c-key',STD[r])+' = César '+r+' &nbsp;(a → '+sp('c-cipher',STD[r])+')</li>';
+    }
+    h+='</ul>';
+    if(n>=6)h+=tri?'<p><b>Cada fila es un cifrado César.</b> Trithemius no usa palabra clave: la letra que ocupa la posición <b>k</b> del texto se cifra con la fila <b>k</b>, es decir, con desplazamiento d = k. Tras la posición 25 se vuelve a la fila A.</p>':
+      '<p><b>Cada fila es un cifrado César.</b> La letra de la clave elige la fila, es decir, el desplazamiento <b>d</b> con el que se cifra cada letra del mensaje.</p>';
+    dmR.innerHTML=h;
+    caption(n===0?(tri?'La tabula recta de Trithemius: 26 alfabetos, uno por fila.':'La tabla de Vigenère: 26 alfabetos, uno por fila.'):
+      n<6?'Fila '+sp('c-key',STD[S1[n-1]])+': es el cifrado César de desplazamiento d = '+S1[n-1]+(tri?'; cifra la letra de la posición '+S1[n-1]+'.':'.'):
+      (tri?'La posición de cada letra decide qué César se le aplica.':'La clave decide qué César se aplica a cada letra.'));
+  }
+};}
+var scene1=tablaScene(false), scene1T=tablaScene(true);
+
+/* diapositivas 24 y 25: cifrar y descifrar con la tabla */
+function vigScene(cfg){
+  var enc=cfg.enc, tri=!!cfg.tri, t=prep(cfg.text), L=t.length, K=tri?STD:DEMO.tabKey, total=6+L+1;
+  function calc(ch,kch){
+    var s=STD.indexOf(kch), a=ch.toLowerCase().charCodeAt(0)-97;
+    if(enc)return {r:s,c:a,from:ch.toLowerCase(),to:STD[mod26(a+s)],k:kch};
+    var x=mod26(a-s); return {r:s,c:x,from:ch.toUpperCase(),to:STD[x].toLowerCase(),k:kch};
+  }
+  var cf=enc?'c-clear':'c-cipher', ct=enc?'c-cipher':'c-clear';
+  function exTxt(e){var o=calc(e[0],e[1]);return 'La letra '+(enc?'cifrada':'descifrada')+' de '+sp(cf,o.from)+(tri?' en la posición '+sp('c-key',o.r)+' (fila '+sp('c-key',o.k)+')':' con la clave '+sp('c-key',o.k))+' es la letra '+sp(ct,o.to)+'.';}
+  var L4=[];for(var i=0;i<L;i++)L4.push(calc(t[i],K[i%K.length]));
+  function strip(k,filled){
+    var h='<table class="dm-strip mono">',j;
+    if(tri){h+='<tr class="rk"><th>Posición</th>';for(j=0;j<L;j++)h+='<td'+(j===k?' class="cur"':'')+'>'+j+'</td>';h+='</tr>';}
+    h+='<tr class="rk"><th>'+(tri?'Fila':'Clave')+'</th>';
+    for(j=0;j<L;j++)h+='<td'+(j===k?' class="cur"':'')+'>'+L4[j].k+'</td>';
+    h+='</tr><tr class="'+(enc?'rp':'rc')+'"><th>'+(enc?'Claro':'Criptograma')+'</th>';
+    for(j=0;j<L;j++)h+='<td'+(j===k?' class="cur"':'')+'>'+L4[j].from+'</td>';
+    h+='</tr><tr class="'+(enc?'rc':'rp')+'"><th>'+(enc?'Criptograma':'Texto claro')+'</th>';
+    for(j=0;j<L;j++)h+='<td'+(j===k?' class="cur"':'')+'>'+(j<filled?L4[j].to:'&nbsp;')+'</td>';
+    return h+'</tr></table>';
+  }
+  return {total:total,
+    dur:function(n){return n<3?3600:(n<5?3800:(n===5?3000:(n===total-1?4500:1700)));},
+    render:function(n){
+      $('dmTitle').textContent=cfg.title;
+      clearTab();
+      var h='<p>Clave: '+(tri?sp('c-key','la posición de cada letra')+' (0, 1, 2, …)':sp('c-key',K))+'<br>'+(enc?'Claro: '+sp('c-clear',cfg.text):'Criptograma: '+sp('c-cipher',cfg.text))+'</p>';
+      var k=n-6, o;
+      if(n<5){
+        h+='<ul class="dm-list">';
+        for(var b=0;b<Math.min(n+1,3);b++)h+='<li'+(b===n?' class="cur"':'')+'>'+cfg.bullets[b]+'</li>';
+        h+='</ul>';
+        if(n>=3){
+          h+='<p><b>Ejemplos:</b> '+exTxt(cfg.ex[0])+(n>=4?' '+exTxt(cfg.ex[1]):'')+'</p>';
+          o=calc(cfg.ex[n-3][0],cfg.ex[n-3][1]); markCross(o.r,o.c);
+        }
+        caption(n<3?cfg.bullets[n]:exTxt(cfg.ex[n-3]));
+      }else if(n===5){
+        h+=strip(-1,0);
+        caption(tri?'Sobre cada letra '+(enc?'del texto claro':'del criptograma')+' se anota su posición (0, 1, 2, …) y la fila que le corresponde.':
+          'La clave '+sp('c-key',K)+' se escribe repetida sobre '+(enc?'el texto claro':'el criptograma')+', letra a letra.');
+      }else if(k<L){
+        o=L4[k]; markCross(o.r,o.c); h+=strip(k,k+1);
+        caption(enc?
+          (tri?'Posición '+sp('c-key',k)+': columna '+sp('c-clear',o.from)+', fila '+sp('c-key',o.k):'Letra '+(k+1)+' de '+L+': columna '+sp('c-clear',o.from)+', fila '+sp('c-key',o.k))+' → en el cruce está la '+sp('c-cipher',o.to)+'.':
+          (tri?'Posición '+sp('c-key',k)+' → fila '+sp('c-key',o.k)+': se busca la ':'Letra '+(k+1)+' de '+L+': en la fila '+sp('c-key',o.k)+' se busca la ')+sp('c-cipher',o.from)+' → su columna es la '+sp('c-clear',o.to)+'.');
+      }else{
+        var res='';for(var j=0;j<L;j++)res+=L4[j].to;
+        h+=strip(-1,L)+'<p>'+(enc?'Criptograma: ':'Texto claro: ')+sp(ct+' mono',res)+'</p>';
+        caption((enc?'Cifrado completo: ':'Descifrado completo: ')+sp(ct,res)+'.');
+      }
+      dmR.innerHTML=h;
+    }
+  };
+}
+var scene2=vigScene({enc:true,title:'El cifrado Vigenère',text:DEMO.encText,ex:[['p','C'],['i','V']],bullets:[
+  'La fila superior corresponde al alfabeto claro.',
+  'La clave se repite hasta cubrir todo el texto claro.',
+  'Para cifrar una letra se buscan la columna del texto claro en la que se encuentra la letra y la fila correspondiente al carácter de la clave. La intersección de ambas proporciona la letra cifrada.']});
+var scene3=vigScene({enc:false,title:'El cifrado Vigenère: descifrar',text:DEMO.decText,ex:[['R','C'],['D','V']],bullets:[
+  'La fila superior corresponde al alfabeto claro.',
+  'La clave se repite hasta cubrir todo el criptograma.',
+  'Para descifrar una letra se busca en la fila de la clave la letra cifrada; la columna correspondiente corresponde a la letra clara descifrada.']});
+
+var triCif=(function(){var t=prep(DEMO.tri.text),s='';for(var i=0;i<t.length;i++)s+=STD[mod26(t.charCodeAt(i)-97+i)];return s;})();
+var scene2T=vigScene({tri:true,enc:true,title:'El cifrado de Trithemius',text:DEMO.tri.text,ex:[['p','C'],['i','V']],bullets:[
+  'La fila superior corresponde al alfabeto claro.',
+  'No hay palabra clave: la fila la decide la posición de la letra en el texto. La primera letra (posición 0) usa la fila A, la segunda la fila B, y así sucesivamente; tras la fila Z se vuelve a la A.',
+  'Para cifrar una letra se buscan su columna en el alfabeto claro y la fila de su posición. La intersección de ambas proporciona la letra cifrada.']});
+var scene3T=vigScene({tri:true,enc:false,title:'El cifrado de Trithemius: descifrar',text:triCif,ex:[['R','C'],['D','V']],bullets:[
+  'La fila superior corresponde al alfabeto claro.',
+  'La fila la decide la posición de la letra en el criptograma: posición 0, fila A; posición 1, fila B; y así sucesivamente.',
+  'Para descifrar una letra se busca la letra cifrada en la fila de su posición; la columna correspondiente da la letra clara descifrada.']});
+
+/* descifrado con el disco */
+function winStrip(k){
+  if(!steps.length){$('dmWin').innerHTML='';return;}
+  var W=8, h='<table class="dm-strip mono"><tr class="rk"><th>'+(PERF.tri?'d = posición':'Clave')+'</th>', j, a=k-W, b=k+W;
+  function row(f){var s='';for(j=a;j<=b;j++)s+='<td'+(j===k?' class="cur"':'')+'>'+(j>=0&&j<steps.length?f(steps[j],j):'&nbsp;')+'</td>';return s;}
+  h+=row(function(s){return PERF.tri?s.s:STD[s.s];})+'</tr><tr class="rc"><th>Criptograma</th>'+row(function(s){return s.from;})
+    +'</tr><tr class="rp"><th>Texto claro</th>'+row(function(s,j){return j<pos?s.to:'&nbsp;';})+'</tr></table>';
+  $('dmWin').innerHTML=h;
+}
+function discEnter(){
+  stage.classList.remove('on'); stopAuto();
+  if(tblActive)$('viewSeg').querySelector('[data-v="disc"]').click();   // el descifrado se ve en el disco
+  mode='dec'; [].forEach.call($('dirSeg').children,function(x){x.classList.toggle('on',x.dataset.m==='dec');});
+  setMethod(PERF.tri?'trith':'vig');
+  if(P!==STD){$('alpha').value=STD;setAlpha();}
+  if(!PERF.tri)elKey.value=DEMO.key;
+  $('msg').value=PERF.crypto; msgDirty=true; $('bSwap').style.display='none';
+  resetMsg(true);
+  window.scrollTo(0,0);
+}
+function discIntro(){
+  pos=0; sel=null; renderTable(); setD(0,0); draw(); lookup(); winStrip(0);
+  caption((PERF.tri?'Ahora, el descifrado de Trithemius con el disco. ':SOLO_DISCO?'Descifrado con el disco y la clave '+sp('c-key',DEMO.key)+'. ':'Ahora, un descifrado con el disco y la clave '+sp('c-key',DEMO.key)+'. ')+'Para cada letra: <b>1)</b> se gira el anillo interior hasta que '+(PERF.tri?'d sea la posición de la letra en el criptograma':'bajo la '+sp('c-clear','a')+' quede la letra de la clave')+'; <b>2)</b> se busca la letra cifrada en el anillo interior y se lee la clara en el exterior.');
+  return 6500;
+}
+function discTurn(k){
+  var s=steps[k]; if(!s)return 0;
+  pos=k; sel=null; renderTable(); draw(); lookup(); winStrip(k);
+  setD(s.s,Math.min(900,800/factor()));
+  caption('Letra '+(k+1)+' de '+steps.length+' · <b>1)</b> '+(PERF.tri?'Posición '+sp('c-key',k):'Clave '+sp('c-key',STD[s.s]))+': girar hasta d = '+s.s+' (bajo la '+sp('c-clear','a')+' queda la '+sp('c-key',P[s.s])+').');
+  return 1000;
+}
+function discRead(k){
+  var s=steps[k]; if(!s)return 0;
+  if(anim){cancelAnimationFrame(anim);anim=null;}
+  dCont=dTarget=dTarget-mod(Math.round(dTarget))+s.s;
+  pos=k+1; sel=s.x; draw(); lookup(); renderTable(); winStrip(k);
+  caption('Letra '+(k+1)+' de '+steps.length+' · <b>2)</b> Cifrada '+sp('c-cipher',s.from)+' (interior, '+s.y+') → ('+s.y+' − '+s.s+') mod 26 = '+s.x+' → clara '+sp('c-clear',s.to)+' (exterior).');
+  return 1000;
+}
+function discEnd(){
+  var vistas=(dm.beats.length-dm.starts[dm.starts.length-1]-2)/2;
+  pos=steps.length; sel=null; renderTable(); draw(); lookup(); winStrip(steps.length-1);
+  caption((vistas<steps.length?'Las '+(steps.length-vistas)+' letras restantes se descifran igual. ':'')+'Descifrado completo: '+steps.length+' letras '+(PERF.tri?'con Trithemius':'con la clave '+sp('c-key',DEMO.key))+'. El texto claro queda en el panel de la derecha.');
+  return 3000;
+}
+
+/* reproductor */
+var SECS=[
+  {name:'Diapositiva 23',scene:scene1},
+  {name:'Diapositiva 24',scene:scene2},
+  {name:'Diapositiva 25',scene:scene3},
+  {name:'Disco: descifrado'}
+];
+var SECS_V=SOLO_DISCO?SECS.slice(3):SECS;
+var SECS_T=[
+  {name:'Tabla de Trithemius',scene:scene1T},
+  {name:'Cifrar con la tabla',scene:scene2T},
+  {name:'Descifrar con la tabla',scene:scene3T},
+  {name:'Disco: descifrado'}
+];
+function sceneEnter(){ $('dmWin').innerHTML=''; stage.classList.add('on'); if(!tab)buildTab(); fitBar(); fitTab(); stage.scrollTop=0; }
+function buildBeats(){
+  dm.beats=[]; dm.starts=[];
+  SECS.forEach(function(S,si){
+    dm.starts.push(dm.beats.length);
+    if(S.scene){
+      for(var n=0;n<S.scene.total;n++)(function(n){dm.beats.push({sec:si,run:function(){S.scene.render(n);return S.scene.dur(n);}});})(n);
+    }else{
+      var L=prep(PERF.crypto).length, VER=SOLO_DISCO&&!PERF.tri?parseInt(HP.ver,10):0;
+      if(VER>0&&VER<L)L=VER;
+      dm.beats.push({sec:si,run:discIntro});
+      for(var k=0;k<L;k++)(function(k){
+        dm.beats.push({sec:si,run:function(){return discTurn(k);}});
+        dm.beats.push({sec:si,run:function(){return discRead(k);}});
+      })(k);
+      dm.beats.push({sec:si,run:discEnd});
+    }
+  });
+}
+function fitBar(){
+  var h=bar.offsetHeight;
+  document.documentElement.style.setProperty('--dmbar',h+'px');
+  document.body.style.paddingBottom=(h+10)+'px';
+}
+function ui(){
+  var len=dm.beats.length, cur=Math.max(0,Math.min(dm.i,len)-1), s=dm.beats[cur].sec;
+  var end=s+1<dm.starts.length?dm.starts[s+1]:len;
+  $('dmPlay').textContent=dm.playing?'⏸ Pausa':(dm.i>=len?'↺ Repetir':'▶ Reproducir');
+  $('dmProg').textContent=SECS[s].name+' · paso '+(cur-dm.starts[s]+1)+' de '+(end-dm.starts[s]);
+  $('dmVel').textContent=factor().toFixed(1).replace('.',',')+'×';
+  fitBar(); fitTab();
+}
+function go(i){
+  clearTimeout(dm.timer);
+  if(i>=dm.beats.length){dm.playing=false;ui();return;}
+  var b=dm.beats[i];
+  if(b.sec!==dm.sec){dm.sec=b.sec; if(SECS[b.sec].scene)sceneEnter(); else discEnter();}
+  var dur=b.run(); dm.i=i+1; ui();
+  if(dm.playing)dm.timer=setTimeout(function(){go(dm.i);},dur/factor());
+}
+function demoStart(tri){
+  tri=tri===true;
+  PERF={tri:tri,crypto:tri?DEMO.tri.crypto:DEMO.crypto}; SECS=tri?SECS_T:SECS_V;
+  clearTimeout(dm.timer); stopAuto(); buildBeats();
+  dm.on=true; dm.playing=true; dm.sec=-1; dm.i=0;
+  bar.classList.add('on'); document.body.classList.add('dm-on'); go(0);
+}
+function demoExit(){
+  clearTimeout(dm.timer); dm.on=false; dm.playing=false;
+  stage.classList.remove('on'); bar.classList.remove('on');
+  document.body.style.paddingBottom='';
+  document.body.classList.remove('dm-on');
+}
+function demoToggle(){
+  if(dm.playing){dm.playing=false;clearTimeout(dm.timer);ui();return;}
+  if(dm.i>=dm.beats.length){dm.i=0;dm.sec=-1;}
+  dm.playing=true; go(dm.i);
+}
+function demoStep(){dm.playing=false;clearTimeout(dm.timer);if(dm.i<dm.beats.length)go(dm.i);else ui();}
+function demoJump(dir){
+  var cur=Math.max(0,Math.min(dm.i,dm.beats.length)-1), s=dm.beats[cur].sec, target;
+  if(dir<0)target=(cur===dm.starts[s]&&s>0)?s-1:s; else target=s+1;
+  if(target>=SECS.length)return;
+  dm.sec=-1; go(dm.starts[target]);
+}
+$('bDemo').onclick=function(){demoStart(false);};
+$('bDemoT').onclick=function(){demoStart(true);};
+$('dmPlay').onclick=demoToggle;
+$('dmStep').onclick=demoStep;
+$('dmPrev').onclick=function(){demoJump(-1);};
+$('dmNext').onclick=function(){demoJump(1);};
+$('dmExit').onclick=demoExit;
+$('dmSpeed').addEventListener('input',function(){$('dmVel').textContent=factor().toFixed(1).replace('.',',')+'×';});
+window.addEventListener('resize',function(){if(dm.on){fitBar();fitTab();}});
+document.addEventListener('keydown',function(e){
+  if(!dm.on)return;
+  var tg=e.target.tagName; if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||tg==='BUTTON')return;
+  if(e.key===' '){demoToggle();e.preventDefault();}
+  else if(e.key==='Escape'){demoExit();}
+  else if(e.key==='ArrowRight'&&stage.classList.contains('on')){demoStep();e.preventDefault();}
+});
+/* ---------- API de pruebas ---------- */
+window.__disco={
+  setMethod:function(id){setMethod(id,{forceExample:true});},
+  setMode:function(m){mode=m;[].forEach.call($('dirSeg').children,function(x){x.classList.toggle('on',x.dataset.m===m);});$('albWrap').style.display=(fam==='alb'&&m==='enc')?'':'none';if(fam==='alb'){adaptDirty=false;refreshAdapted(true);}resetMsg(true);},
+  run:function(id,m,text,opt){
+    opt=opt||{};
+    setMethod(id,{forceExample:true}); this.setMode(m);
+    if(opt.key!==undefined)elKey.value=opt.key;
+    if(opt.alpha){$('alpha').value=opt.alpha;setAlpha();}
+    if(opt.idx!==undefined){ if(cur.variant==='fijo'){idxFijo=opt.idx;}else{idxMovil=opt.idx;} fillIdxSel(); alignAlb(); }
+    $('msg').value=text; msgDirty=true; adaptDirty=false;
+    if(opt.d!==undefined){dCont=dTarget=opt.d;}
+    resetMsg();
+    if(fam==='alb'&&m==='enc'&&opt.adapted!==undefined){$('adaptado').value=opt.adapted;adaptDirty=true;resetMsg(true);}
+    pos=steps.length; renderTable();
+    return {out:currentOut(),steps:steps.length,err:$('err').textContent,adapted:$('adaptado').value,seg:$('segInfo').textContent};
+  },
+  getD:function(){return mod(Math.round(dTarget));},
+  buildPrint:buildPrint, segment:segment, prep:prep, F:function(){return F.slice();},
+  state:function(){return {mid:mid,N:N,fam:fam,d:mod(Math.round(dTarget)),Q:Q,P:P};}
+};
+
+
+var INFO={atbash:'pdf/hebreos.pdf',albam:'pdf/hebreos.pdf',atbah:'pdf/hebreos.pdf',caesar:'pdf/cesar.pdf',albfijo:'pdf/alberti.pdf',albmovil:'pdf/alberti.pdf',trith:'pdf/trithemius.pdf',aversa:'pdf/trithemius.pdf',vig:'pdf/vigenere.pdf'};
+$('bInfo').addEventListener('click',function(){
+  var f=INFO[mid]; if(!f)return;
+  var w=window.open(f,'infoCifrado','width=900,height=1100,resizable=yes,scrollbars=yes');
+  if(w)w.focus();
+});
+function fit(){var h=document.querySelector('header').offsetHeight;document.documentElement.style.setProperty('--hh',h+'px');}
+window.addEventListener('resize',fit);
+setMethod('caesar'); fit();
+if(/demo/i.test(location.hash+location.search))demoStart(/trit/i.test(HP.demo||''));   // #demo, #demo=disco…, #demo=trithemius
+})();
+</script>
+</body>
+</html>
