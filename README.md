@@ -6,7 +6,7 @@ Aplicaciones sobre criptografía clásica (Atbash, César, Alberti, Trithemius, 
 **cifrados_clasicos.htm**
 
 • Permite cifrar y descifrar usando Atbash, Albam, Atbah, César, Alberti (índice sobre el disco
-fijo/disco móvil) Trithemius (tabula recta y aversa) y Vigenère en el campo Cifrado.
+fijo/disco móvil) Trithemius (tabula recta y aversa) y Vigenère en el campo Cifrado.<br>
 • Los botones Demo Trithemius y Demo Vigenère explican visualmente las operaciones de
 cifrado y descifrado de estos dos métodos.
 criptoanalisis_Vigenere.html
