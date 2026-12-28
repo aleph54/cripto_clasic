@@ -6,7 +6,8 @@ Aplicaciones sobre criptografía clásica (Atbash, César, Alberti, Trithemius, 
 **cifrados_clasicos.htm**
 
 • Permite cifrar y descifrar usando Atbash, Albam, Atbah, César, Alberti (índice sobre el disco
-fijo/disco móvil) Trithemius (tabula recta y aversa) y Vigenère en el campo Cifrado.<br>
+fijo/disco móvil) Trithemius (tabula recta y aversa) y Vigenère en el campo Cifrado.
+
 • Los botones Demo Trithemius y Demo Vigenère explican visualmente las operaciones de
 cifrado y descifrado de estos dos métodos.
 
@@ -17,6 +18,7 @@ cifrado y descifrado de estos dos métodos.
 de frecuencia, chi cuadrado). El criptograma debe tener longitud suficiente para permitir el
 ataque, por defecto usa un criptograma de 613 caracteres. Se puede usar independientemente
 del criptoanalisis_Vigenere_DISCO.html.
+
 • El botón Demostración automática realiza el ataque con ambos métodos explicando en que
 consiste cada uno de ellos. Enlaza con el fichero criptoanalisis_Vigenere_DISCO.html para
 descifrar el criptograma (los primeros 62 caracteres) que debe estar en la misma carpeta.
